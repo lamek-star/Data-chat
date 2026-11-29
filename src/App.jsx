@@ -189,7 +189,7 @@ const seed = {
       name: "Sara Bekele",
       phone: "+251 91 234 5678",
       country: "Ethiopia",
-      color: "#d7a62b",
+      color: "#f2a679",
     },
     {
       id: "c2",
@@ -2079,48 +2079,25 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
           </button>
         }
       />
-      <section className="rate-hero">
-        <div>
-          <span className="eyebrow">LIVE REFERENCE MARKET</span>
-          <h2>
-            Know the reference.
-            <br />
-            <span>Choose your offer.</span>
-          </h2>
-          <p>
-            Use reference rates to compare; contact providers directly to
-            confirm the executable rate, fees, settlement time, and
-            availability.
-          </p>
-        </div>
-        <div className="rate-converter">
-          <label>
-            Base currency
-            <select value={base} onChange={(e) => setBase(e.target.value)}>
-              <option>USD</option>
-              <option>EUR</option>
-              <option>GBP</option>
-            </select>
-          </label>
-          <div>
-            <small>Source</small>
-            <b>Official-provider reference data</b>
-          </div>
-          <div>
-            <small>Publication date</small>
-            <b>{live?.date || "Loading…"}</b>
-          </div>
-        </div>
-      </section>
-      <div className="section-heading">
+      <div className="section-heading rates-toolbar">
         <div>
           <h2>Reference exchange rates</h2>
-          <p>1 {base} equals the values below</p>
+          <p>
+            1 {base} equals the values below · official-provider data{live?.date ? `, ${live.date}` : ""}. Contact a
+            provider to confirm the rate, fees and timing.
+          </p>
         </div>
-        <span className="live-pill">
-          <i />
-          {loading ? "Updating" : "Latest published"}
-        </span>
+        <div className="rates-controls">
+          <span className="live-pill">
+            <i />
+            {loading ? "Updating" : "Latest"}
+          </span>
+          <select value={base} onChange={(e) => setBase(e.target.value)} aria-label="Base currency">
+            <option>USD</option>
+            <option>EUR</option>
+            <option>GBP</option>
+          </select>
+        </div>
       </div>
       <section className="asset-market panel">
         <div className="asset-market-head">
@@ -2502,144 +2479,87 @@ function RateOfferModal({ user, save, close, setToast, onPosted }) {
   );
 }
 function Portal({ db, save, user, setToast, setPage }) {
+  const [tab, setTab] = useState("groups");
   const [search, setSearch] = useState("");
   const [country, setCountry] = useState("All");
   const contacts = db.contacts.filter((x) => x.owner === user.id);
   const openPerson = (person) => {
     setPage("home");
-    setToast(`Opening your conversation with ${person.name}`);
+    setTimeout(() => window.dispatchEvent(new CustomEvent(OPEN_CHAT_EVENT, { detail: person.id })), 0);
   };
-  const countriesInPortal = [
-    "All",
-    ...new Set(contacts.map((x) => x.country).filter(Boolean)),
-  ];
+  const countries = ["All", ...new Set(contacts.map((x) => x.country).filter(Boolean))];
+  const query = search.trim().toLowerCase();
   const visible = contacts.filter(
     (x) =>
-      (x.name + x.phone + x.country)
-        .toLowerCase()
-        .includes(search.toLowerCase()) &&
+      [x.name, x.phone, x.country, x.username].join(" ").toLowerCase().includes(query) &&
       (country === "All" || x.country === country),
   );
   return (
     <div className="page portal-page">
-      <section className="portal-hero">
-        <div>
-          <span className="eyebrow">DATACHAT COMMUNITY</span>
-          <h1>
-            Find people. Build trust.
-            <br />
-            <span>Chat with confidence.</span>
-          </h1>
-          <p>
-            Discover community members by name or location, add people you know,
-            and use built-in safety controls in every conversation.
-          </p>
-          <div className="portal-trust">
-            <span>
-              <Icon name="BadgeCheck" />
-              Verified profiles
-            </span>
-            <span>
-              <Icon name="ShieldAlert" />
-              Report & block controls
-            </span>
-            <span>
-              <Icon name="LockKeyhole" />
-              Private contact lists
-            </span>
-          </div>
-        </div>
-        <div className="portal-orbit">
-          <div className="orbit-center">
-            <Icon name="UsersRound" size={30} />
-          </div>
-          {contacts.slice(0, 4).map((x, i) => (
-            <div
-              key={x.id}
-              className={`orbit-user orbit-${i + 1}`}
-              style={{ background: x.color }}
-            >
-              {x.name
-                .split(" ")
-                .map((n) => n[0])
-                .join("")}
-            </div>
-          ))}
-        </div>
-      </section>
-      <div className="portal-toolbar">
-        <div className="search">
-          <Icon name="Search" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search people, username or city"
-          />
-        </div>
-        <select
-          value={country}
-          onChange={(e) => setCountry(e.target.value)}
-          aria-label="Filter community by country"
-        >
-          {countriesInPortal.map((x) => (
-            <option key={x}>{x}</option>
-          ))}
-        </select>
+      <Header title="Community" sub="Groups you can join, and the people you've added." />
+      <div className="seg-tabs" role="tablist" aria-label="Community">
+        <button type="button" role="tab" aria-selected={tab === "groups"} className={tab === "groups" ? "active" : ""} onClick={() => setTab("groups")}>
+          <Icon name="Network" size={16} />
+          Groups
+        </button>
+        <button type="button" role="tab" aria-selected={tab === "contacts"} className={tab === "contacts" ? "active" : ""} onClick={() => setTab("contacts")}>
+          <Icon name="UsersRound" size={16} />
+          Contacts
+          {contacts.length > 0 && <em>{contacts.length}</em>}
+        </button>
       </div>
-      <div className="member-grid">
-        {visible.map((person) => (
-          <article className="member-card" key={person.id}>
-            <div className="member-cover">
-              <span className="online-label">
-                <i />
-                Online
-              </span>
-            </div>
-            <div className="member-avatar" style={{ background: person.color }}>
-              {person.name
-                .split(" ")
-                .map((x) => x[0])
-                .join("")}
-            </div>
-            <div className="member-info">
-              <h3>
-              {person.name}
-                {person.remoteUserId && <Icon name="BadgeCheck" size={17} />}
-              </h3>
-              <span>
-                {person.phone} · {person.country}
-              </span>
-              <p>Trusted contact added by you.</p>
-              <button className="primary" onClick={() => openPerson(person)}>
-                <Icon name="MessageCircle" />
-                Open chat
-              </button>
-            </div>
-          </article>
+      {tab === "groups" &&
+        (cloudConfigured ? (
+          <CloudCommunityManager user={user} setToast={setToast} />
+        ) : (
+          <CommunityManager db={db} save={save} user={user} setToast={setToast} />
         ))}
-      </div>
-      {!visible.length && (
-        <Empty
-          icon="Users"
-          title="No added contacts"
-          text="Scan a DataChat QR code or enter a contact code from Messages. Only contacts you add appear here."
-        />
-      )}
-      <div className="portal-notice">
-        <Icon name="Info" />
-        <div>
-          <b>Internet portal foundation</b>
-          <p>
-            This private portal shows only contacts you added. Other registered
-            accounts remain hidden until you scan their QR code or enter their
-            DataChat contact code.
-          </p>
-        </div>
-      </div>
-      {cloudConfigured ? (
-        <CloudCommunityManager user={user} setToast={setToast} />
-      ) : (
-        <CommunityManager db={db} save={save} user={user} setToast={setToast} />
+      {tab === "contacts" && (
+        <>
+          {contacts.length > 0 && (
+            <div className="portal-toolbar">
+              <div className="search">
+                <Icon name="Search" />
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, phone or city" aria-label="Search contacts" />
+              </div>
+              {countries.length > 2 && (
+                <select value={country} onChange={(e) => setCountry(e.target.value)} aria-label="Filter contacts by country">
+                  {countries.map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
+          <div className="member-grid">
+            {visible.map((person) => (
+              <article className="member-card contact-row" key={person.id}>
+                <UserAvatar person={person} />
+                <div>
+                  <h3>
+                    {person.name}
+                    {person.remoteUserId && <Icon name="BadgeCheck" size={16} />}
+                  </h3>
+                  <span>{[person.phone, person.country].filter(Boolean).join(" · ")}</span>
+                </div>
+                <button className="icon-btn" onClick={() => openPerson(person)} aria-label={`Chat with ${person.name}`}>
+                  <Icon name="MessageCircle" />
+                </button>
+              </article>
+            ))}
+          </div>
+          {!visible.length && (
+            <Empty
+              icon="Users"
+              title={contacts.length ? "No one matches" : "No contacts yet"}
+              text={
+                contacts.length
+                  ? "Try another name, phone or city."
+                  : "Scan someone's DataChat QR code, or enter their contact code in Messages. Only people you add appear here."
+              }
+            />
+          )}
+        </>
       )}
     </div>
   );
@@ -2707,11 +2627,9 @@ function CloudCommunityManager({ user, setToast }) {
     <section className="community-hub">
       <div className="community-title">
         <div>
-          <span className="eyebrow">COMMUNITIES</span>
-          <h2>Communities{waiting > 0 ? ` · ${waiting} waiting for you` : ""}</h2>
           <p>
-            Join a community, or start a local group beneath one. You approve who
-            joins the groups you start.
+            {waiting > 0 && <b className="waiting-note">{waiting} waiting for your approval · </b>}
+            Join a community, or start a local group beneath one. You approve who joins the groups you start.
           </p>
         </div>
         <button className="primary" onClick={() => setCreateOpen(true)} disabled={!eligibleParents.length}>
@@ -3953,7 +3871,7 @@ function ContactModal({ user, db, save, close, setToast, initialCode = "", onAdd
             phone: `ID ${profile.contact_code}`,
             country: profile.country || "Global",
             profilePhoto: profile.avatar_url || null,
-            color: ["#d7a62b", "#4c8ed9", "#8f69d8", "#35a57a"][d.contacts.length % 4],
+            color: ["#f2a679", "#4c8ed9", "#8f69d8", "#35a57a"][d.contacts.length % 4],
           },
         ],
       };
@@ -3987,7 +3905,7 @@ function ContactModal({ user, db, save, close, setToast, initialCode = "", onAdd
           name: f.get("name"),
           phone: f.get("phone"),
           country: f.get("country"),
-          color: ["#d7a62b", "#4c8ed9", "#8f69d8", "#35a57a"][d.contacts.length % 4],
+          color: ["#f2a679", "#4c8ed9", "#8f69d8", "#35a57a"][d.contacts.length % 4],
         },
       ],
     }));
@@ -5205,7 +5123,7 @@ function Reports({ db, user }) {
         {},
       ),
     ).map(([name, value]) => ({ name, value })),
-    colors = ["#d7a62b", "#5d92d6", "#45b687", "#9a75da", "#e36e6e"];
+    colors = ["#f2a679", "#5d92d6", "#45b687", "#9a75da", "#e36e6e"];
   return (
     <div className="page">
       <Header
@@ -5228,12 +5146,12 @@ function Reports({ db, user }) {
               <YAxis axisLine={false} tickLine={false} />
               <Tooltip
                 contentStyle={{
-                  background: "#111b2d",
-                  border: "1px solid #2a3850",
+                  background: "#2a221c",
+                  border: "1px solid #4a3f36",
                   borderRadius: 10,
                 }}
               />
-              <Bar dataKey="value" fill="#d7a62b" radius={[5, 5, 0, 0]} />
+              <Bar dataKey="value" fill="#f2a679" radius={[5, 5, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </section>
@@ -5259,8 +5177,8 @@ function Reports({ db, user }) {
               </Pie>
               <Tooltip
                 contentStyle={{
-                  background: "#111b2d",
-                  border: "1px solid #2a3850",
+                  background: "#2a221c",
+                  border: "1px solid #4a3f36",
                   borderRadius: 10,
                 }}
               />

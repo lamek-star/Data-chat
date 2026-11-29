@@ -2,7 +2,7 @@
   "appId": "com.lamekstar.datachat",
   "appName": "DataChat",
   "webDir": "dist",
-  "backgroundColor": "#07101f",
+  "backgroundColor": "#0c0a09",
   "server": {
     "url": "https://datachat.harmongt.uk",
     "androidScheme": "https",
