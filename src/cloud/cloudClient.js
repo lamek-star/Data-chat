@@ -506,3 +506,19 @@ export async function savePushSubscription(subscription) {
 export async function removePushSubscription(subscription) {
   return api("/api/push/unsubscribe", { method: "POST", body: subscription });
 }
+
+// ---- Receipt confirmations (shared/receipts.js) ----
+/** Ask a contact to confirm they received a payment. Sends only reference and amount. */
+export async function requestReceipt({ recipientId, reference, amount, currency }) {
+  return api("/api/receipts", { method: "POST", body: { recipientId, reference, amount, currency } });
+}
+/** "sent": my requests and their answers. "inbox": requests waiting for me. */
+export async function listReceipts(box = "inbox") {
+  return (await api(`/api/receipts?box=${box === "sent" ? "sent" : "inbox"}`)).receipts;
+}
+export async function respondReceipt(id, received, note = "") {
+  return api("/api/receipts/respond", { method: "POST", body: { id, received, note } });
+}
+export async function cancelReceipt(id) {
+  return api("/api/receipts/cancel", { method: "POST", body: { id } });
+}

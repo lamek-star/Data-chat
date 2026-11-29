@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="peach" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#f9caa8"/><stop offset="1" stop-color="#e58b5c"/>
+    </linearGradient>
+    <linearGradient id="cream" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6f0ea"/><stop offset="1" stop-color="#d9cfc5"/>
+    </linearGradient>
+    <linearGradient id="bg" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#2d221c"/><stop offset="1" stop-color="#0c0a09"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.22" cy="0.12" r="0.75">
+      <stop offset="0" stop-color="#f2a679" stop-opacity=".30"/><stop offset="1" stop-color="#f2a679" stop-opacity="0"/>
+    </radialGradient>
+  </defs><rect width="1024" height="1024" fill="url(#bg)"/><rect width="1024" height="1024" fill="url(#glow)"/>
+  <g transform="translate(231.72 204.28) scale(0.98)">
+    <mask id="gap" maskUnits="userSpaceOnUse" x="-50" y="-50" width="700" height="700">
+      <rect x="-50" y="-50" width="700" height="700" fill="#fff"/>
+      <g fill="#000" stroke="#000" stroke-width="30" stroke-linejoin="round">
+        <circle cx="250" cy="330" r="230"/><path d="M118 505 L58 592 L205 540 Z"/>
+      </g>
+    </mask>
+    <g mask="url(#gap)" fill="url(#cream)">
+      <circle cx="372" cy="232" r="198"/>
+      <path d="M478 372 L566 470 L420 418 Z" stroke="url(#cream)" stroke-width="10" stroke-linejoin="round"/>
+    </g>
+    <g fill="url(#peach)">
+      <circle cx="250" cy="330" r="230"/>
+      <path d="M118 505 L58 592 L205 540 Z" stroke="url(#peach)" stroke-width="10" stroke-linejoin="round"/>
+    </g>
+    <path d="M250 214 L346 250 L346 330 C346 398 304 444 250 466 C196 444 154 398 154 330 L154 250 Z" fill="#1c1512"/>
+    <path d="M250 214 L346 250 L346 330 C346 398 304 444 250 466 C196 444 154 398 154 330 L154 250 Z" fill="none" stroke="rgba(255,236,220,.14)" stroke-width="5"/>
+    <polyline points="202,338 238,374 302,298" fill="none" stroke="#f7c19c" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  </g></svg>

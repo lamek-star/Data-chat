@@ -66,6 +66,7 @@ import { clearSnapshot, lastUserId, loadSnapshot, markClean, mergeOfflineChanges
 import { CONTACT_ADDED_EVENT, OPEN_CHAT_EVENT, useMessaging } from "./useMessaging";
 import { dropPushSubscription, lastMessageByContact, messagePreview, syncPushSubscription, totalUnread, unreadByContact } from "./notify";
 import { NotificationsPanel } from "./NotificationsPanel";
+import { ReceiptChatCard, ReceiptRequestSection, useReceiptSync } from "./Receipts";
 import { contactLink, normalizeContactCode, parseContactScan, scanProblem } from "./contactScan";
 import { downscaleImage } from "./lib/images";
 import { passwordProblem } from "./lib/passwordKey";
@@ -823,7 +824,7 @@ function App() {
       if (chat && /^[A-Za-z0-9_-]{1,64}$/.test(chat)) {
         setPage("home");
         setTimeout(() => window.dispatchEvent(new CustomEvent(OPEN_CHAT_EVENT, { detail: `cloud-${chat}` })), 0);
-      } else if (goTo === "rates" || goTo === "portal") setPage(goTo);
+      } else if (goTo === "rates" || goTo === "portal" || goTo === "records") setPage(goTo);
     };
     const params = new URLSearchParams(window.location.search);
     if (params.has("chat") || params.has("page")) {
@@ -911,6 +912,8 @@ function App() {
     if (u.role !== "admin" && !localStorage.getItem(`dc-onboarded-${u.id}`))
       setOnboarding(true);
   };
+  // Receivers' "I received it" answers update the sender's own records.
+  useReceiptSync({ enabled: Boolean(cloudReady), userId: user?.id, save, records: db.records });
   if (!user) return <Auth db={db} save={save} login={login} />;
   const activeUser = db.users.find((x) => x.id === user.id) || user;
   const props = { db, save, user: activeUser, setToast, messaging, unreadCounts };
@@ -3314,7 +3317,9 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
             </div>
             <div className="messages" ref={messagesRef}>
               {msgs.map((m) =>
-                m.transaction ? (
+                m.receiptRequest ? (
+                  <ReceiptChatCard key={m.id} message={m} contactName={c.name} setToast={setToast} />
+                ) : m.transaction ? (
                   <TransactionChatCard
                     key={m.id}
                     message={m}
@@ -4659,6 +4664,13 @@ function ShareRecordModal({ record, db, save, user, close, setToast, messaging }
               details={{ ...data, claimCode: buildClaimCode(record) }}
               contacts={db.contacts.filter((x) => x.owner === user.id && !x.blocked)}
               onSendInChat={sendLocked}
+              setToast={setToast}
+            />
+          )}
+          {cloudConfigured && (
+            <ReceiptRequestSection
+              record={record}
+              contacts={db.contacts.filter((x) => x.owner === user.id && !x.blocked)}
               setToast={setToast}
             />
           )}

@@ -660,3 +660,91 @@ header h2 {
     flex-wrap: wrap;
   }
 }
+
+/* ---- Receipt confirmation card (src/Receipts.jsx) ---- */
+.receipt-card {
+  display: grid;
+  gap: 4px;
+  width: min(320px, 86%);
+  margin: 4px 0 10px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--glass);
+  border: 1px solid rgba(242, 166, 121, 0.4);
+  box-shadow: var(--glass-shadow);
+}
+.receipt-card.me {
+  margin-left: auto;
+}
+.receipt-card.received {
+  border-color: rgba(127, 200, 180, 0.5);
+}
+.receipt-card.not_received {
+  border-color: rgba(240, 140, 122, 0.5);
+}
+.receipt-kicker {
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold2);
+}
+.receipt-amount {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.receipt-ref {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.receipt-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.receipt-status.received {
+  color: var(--green);
+}
+.receipt-status.not_received {
+  color: var(--red);
+}
+.receipt-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.receipt-actions button {
+  min-height: 40px;
+  padding: 0 10px;
+}
+.receipt-note {
+  margin-top: 6px;
+  min-height: 40px;
+}
+.receipt-card small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.receipt-card .link-button {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gold2);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.receipt-ask {
+  margin-top: 14px;
+}
+.receipt-sent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+}
