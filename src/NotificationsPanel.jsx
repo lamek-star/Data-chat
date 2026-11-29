@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Bell, BellOff, MessageCircle, Smartphone, Volume2, Vibrate, X } from "lucide-react";
-import { alertPrefs, messagePreview, requestSystemPermission, setAlertPrefs, systemPermission } from "./notify";
+import { alertPrefs, messagePreview, pushReady, requestSystemPermission, setAlertPrefs, syncPushSubscription, systemPermission } from "./notify";
 
 /**
  * The bell: conversations with unread messages, recent account notices, and
@@ -10,8 +10,13 @@ import { alertPrefs, messagePreview, requestSystemPermission, setAlertPrefs, sys
 export function NotificationsPanel({ contacts, unreadCounts, last, notifications, openChat, close }) {
   const [prefs, setPrefs] = useState(alertPrefs);
   const [permission, setPermission] = useState("default");
+  const [closedToo, setClosedToo] = useState(false);
   useEffect(() => {
     systemPermission().then(setPermission);
+    syncPushSubscription()
+      .catch(() => {})
+      .then(pushReady)
+      .then((ready) => setClosedToo(Boolean(ready)));
   }, []);
   useEffect(() => {
     const onKey = (event) => event.key === "Escape" && close();
@@ -27,7 +32,10 @@ export function NotificationsPanel({ contacts, unreadCounts, last, notifications
   const enableSystem = async () => {
     const result = await requestSystemPermission();
     setPermission(result);
-    if (result === "granted") setPrefs(setAlertPrefs({ system: true }));
+    if (result === "granted") {
+      setPrefs(setAlertPrefs({ system: true }));
+      setClosedToo(Boolean(await syncPushSubscription().catch(() => "")));
+    }
   };
 
   return createPortal(
@@ -88,15 +96,17 @@ export function NotificationsPanel({ contacts, unreadCounts, last, notifications
           <div className="alerts-system">
             <Smartphone size={17} strokeWidth={1.8} />
             <span>
-              <b>Notifications when DataChat is in the background</b>
+              <b>Notifications on this device</b>
               <small>
                 {permission === "granted"
-                  ? "On. You'll be notified while DataChat is open in the background."
+                  ? closedToo
+                    ? "On. You'll be notified even when DataChat is closed."
+                    : "On. You'll be notified while DataChat is open in the background."
                   : permission === "denied"
                     ? "Blocked. Allow notifications for DataChat in your phone or browser settings."
                     : permission === "unsupported"
                       ? "This browser can't show notifications."
-                      : "Get a notification for new messages while you use other apps."}
+                      : "Get a notification for new messages, even when DataChat is closed."}
               </small>
             </span>
             {permission === "granted" ? (

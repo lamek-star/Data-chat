@@ -24,6 +24,7 @@ import {
   verifyEmailLogin,
 } from "./auth.js";
 import { changePassword, passwordLogin, resetPassword, setPassword } from "./password.js";
+import { notifyLater, pushConfig, subscribe as pushSubscribe, unsubscribe as pushUnsubscribe } from "./push.js";
 import {
   ApiError,
   findProfiles,
@@ -174,7 +175,21 @@ async function memberRoutes(request, env, url, user) {
   if (pathname === "/api/profile" && m === "PATCH") return json(request, env, { profile: await updateProfile(env, user, await readJson(request)) });
   if (pathname === "/api/profile/photo" && m === "PUT") return json(request, env, await saveProfilePhoto(env, user, request));
   if (pathname === "/api/messages" && m === "GET") return json(request, env, { messages: await listMessages(env, user, url.searchParams.get("since")) });
-  if (pathname === "/api/messages" && m === "POST") return json(request, env, { message: await sendMessage(env, user, await readJson(request)) });
+  if (pathname === "/api/messages" && m === "POST") {
+    const message = await sendMessage(env, user, await readJson(request));
+    // Push to the recipient's closed phone/browser: who wrote, never the text.
+    const p = message.payload || {};
+    notifyLater(env, message.recipient_id, {
+      title: user.display_name || "DataChat",
+      body: p.transaction ? "Sent you transaction details" : p.voiceUrl ? "Sent you a voice message" : p.sealCode ? "Sent you a locked transfer" : "New message",
+      tag: `chat-${user.id}`,
+      url: `/?chat=${user.id}`,
+    });
+    return json(request, env, { message });
+  }
+  if (pathname === "/api/push/config" && m === "GET") return json(request, env, pushConfig(env));
+  if (pathname === "/api/push/subscribe" && m === "POST") return json(request, env, await pushSubscribe(env, user, await readJson(request)));
+  if (pathname === "/api/push/unsubscribe" && m === "POST") return json(request, env, await pushUnsubscribe(env, user, await readJson(request)));
   if (pathname === "/api/messages/read" && m === "POST") return json(request, env, await markRead(env, user, (await readJson(request)).ids));
   if (pathname === "/api/pro/redeem" && m === "POST") return json(request, env, await redeemCode(env, user, (await readJson(request)).code));
   // Admin routes are not here: they exist only on the admin dashboard's own
@@ -309,7 +324,7 @@ export async function handleApi(request, env, deps = {}) {
       return json(request, env, { url: session.url });
     }
 
-    const known = /^\/api\/(data|profiles?|profile\/photo|messages(\/read)?|pro\/redeem|reports|rates\/offers(\/withdraw)?|communities(\/(join|decide|leave))?|account\/(export|delete)|passkeys(\/register\/(options|verify)|\/remove)?|sealed(\/open(\/options)?)?)$/.test(url.pathname);
+    const known = /^\/api\/(data|profiles?|profile\/photo|messages(\/read)?|pro\/redeem|reports|push\/(config|subscribe|unsubscribe)|rates\/offers(\/withdraw)?|communities(\/(join|decide|leave))?|account\/(export|delete)|passkeys(\/register\/(options|verify)|\/remove)?|sealed(\/open(\/options)?)?)$/.test(url.pathname);
     if (known) {
       if (!user) return json(request, env, { error: "Sign in to continue." }, 401);
       const response = await memberRoutes(request, env, url, user);

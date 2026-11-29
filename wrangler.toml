@@ -21,6 +21,8 @@ run_worker_first = ["/*", "!/assets/*"]
 
 [vars]
 APP_URL = "https://datachat.harmongt.uk"
+# Web Push public key (VAPID). Not secret; the private half is the VAPID_PRIVATE_JWK secret.
+VAPID_PUBLIC_KEY = "BDfSCeNYLxtJrQ8kIoxLbJSSTDDSblKhExESdVamsw5bLz7cNVM9sJAHt-B3bE5EDrevERDhK-d-5HMchqiYO7A"
 STRIPE_PRO_PRICE_ID = "price_1TvkwtHmCwS1qvj6UKa8921s"
 STRIPE_CHECKOUT_MODE = "payment"
 PRO_PLAN_NAME = "DataChat Pro"

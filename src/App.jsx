@@ -64,7 +64,7 @@ import { encryptBackup, decryptBackup } from "./lib/backup";
 import { createSyncQueue } from "./cloud/syncQueue";
 import { clearSnapshot, lastUserId, loadSnapshot, markClean, mergeOfflineChanges, saveSnapshot } from "./cloud/localCache";
 import { CONTACT_ADDED_EVENT, OPEN_CHAT_EVENT, useMessaging } from "./useMessaging";
-import { lastMessageByContact, messagePreview, totalUnread, unreadByContact } from "./notify";
+import { dropPushSubscription, lastMessageByContact, messagePreview, syncPushSubscription, totalUnread, unreadByContact } from "./notify";
 import { NotificationsPanel } from "./NotificationsPanel";
 import { contactLink, normalizeContactCode, parseContactScan, scanProblem } from "./contactScan";
 import { downscaleImage } from "./lib/images";
@@ -800,6 +800,49 @@ function App() {
     return () => window.removeEventListener(OPEN_CHAT_EVENT, open);
   }, []);
 
+  // Push: register this device once signed in, so notifications arrive with
+  // DataChat closed (only when the member already allowed notifications).
+  useEffect(() => {
+    if (cloudReady) syncPushSubscription().catch(() => {});
+  }, [cloudReady]);
+
+  // A tapped push notification opens /?chat=<member id> or /?page=rates|portal,
+  // either on launch or (app already open) via the service worker / native app.
+  useEffect(() => {
+    if (!dataReady) return;
+    const openTarget = (raw) => {
+      let target;
+      try {
+        target = new URL(raw, window.location.origin);
+      } catch {
+        return;
+      }
+      if (target.origin !== window.location.origin) return;
+      const chat = target.searchParams.get("chat");
+      const goTo = target.searchParams.get("page");
+      if (chat && /^[A-Za-z0-9_-]{1,64}$/.test(chat)) {
+        setPage("home");
+        setTimeout(() => window.dispatchEvent(new CustomEvent(OPEN_CHAT_EVENT, { detail: `cloud-${chat}` })), 0);
+      } else if (goTo === "rates" || goTo === "portal") setPage(goTo);
+    };
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("chat") || params.has("page")) {
+      openTarget(window.location.href);
+      params.delete("chat");
+      params.delete("page");
+      const rest = params.toString();
+      window.history.replaceState({}, "", window.location.pathname + (rest ? `?${rest}` : ""));
+    }
+    const fromWorker = (event) => event.data?.type === "datachat-open" && openTarget(event.data.url);
+    const fromApp = (event) => openTarget(event.detail);
+    navigator.serviceWorker?.addEventListener("message", fromWorker);
+    window.addEventListener("datachat:open-url", fromApp);
+    return () => {
+      navigator.serviceWorker?.removeEventListener("message", fromWorker);
+      window.removeEventListener("datachat:open-url", fromApp);
+    };
+  }, [dataReady]);
+
   // A contact link scanned with the phone camera: /?add=CODE
   const [pendingAdd, setPendingAdd] = useState(() =>
     normalizeContactCode(new URLSearchParams(window.location.search).get("add")),
@@ -918,7 +961,8 @@ function App() {
             }}
             logout={() => {
               if (cloudConfigured) {
-                cloudSignOut().catch(() => {});
+                // Stop this device's push first: it needs the session.
+                dropPushSubscription().finally(() => cloudSignOut().catch(() => {}));
                 // A shared phone keeps nothing private after sign-out.
                 clearSnapshot(activeUser.id);
                 try {

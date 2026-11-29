@@ -4,12 +4,14 @@
  *  - a short sound and a vibration,
  *  - a system notification when DataChat is in the background: the Android
  *    app's local notifications, or the browser's Notification API on the web.
- * Alerts only fire while DataChat is running; alerts with the app fully
- * closed need push messaging (Firebase), which is not set up yet.
+ * With the app closed, notifications arrive by push (shared/push.js): Web
+ * Push in browsers, Firebase Cloud Messaging in the Android app.
  */
 import { Capacitor, registerPlugin } from "@capacitor/core";
+import { cloudConfigured, getPushConfig, removePushSubscription, savePushSubscription } from "./cloud/cloudClient.js";
 
 const LocalNotifications = registerPlugin("LocalNotifications");
+const PushNotifications = registerPlugin("PushNotifications");
 const PREFS_KEY = "dc-alert-prefs";
 
 const nativeAvailable = () =>
@@ -132,14 +134,95 @@ export async function systemPermission() {
 
 export async function requestSystemPermission() {
   try {
+    let result;
     if (nativeAvailable()) {
-      const result = await LocalNotifications.requestPermissions();
-      return result.display === "granted" ? "granted" : "denied";
-    }
-    if (typeof Notification === "undefined") return "unsupported";
-    return await Notification.requestPermission();
+      const answer = await LocalNotifications.requestPermissions();
+      result = answer.display === "granted" ? "granted" : "denied";
+    } else if (typeof Notification === "undefined") return "unsupported";
+    else result = await Notification.requestPermission();
+    if (result === "granted") syncPushSubscription().catch(() => {});
+    return result;
   } catch {
     return "denied";
+  }
+}
+
+// ------------------------------------------------- push (app closed) --
+
+const urlB64ToBytes = (value) => {
+  const s = String(value).replace(/-/g, "+").replace(/_/g, "/");
+  return Uint8Array.from(atob(s.padEnd(Math.ceil(s.length / 4) * 4, "=")), (c) => c.charCodeAt(0));
+};
+let nativeListeners = false;
+
+/**
+ * Registers this device so notifications arrive while DataChat is closed.
+ * Safe to call often: it only asks the server when permission is already
+ * granted, and re-sends the same subscription. Returns "web", "app" or "".
+ */
+let syncing = null;
+export function syncPushSubscription() {
+  // One registration at a time: two at once could create two subscriptions.
+  syncing ||= registerDevice().finally(() => (syncing = null));
+  return syncing;
+}
+
+async function registerDevice() {
+  if (!cloudConfigured) return "";
+  const config = await getPushConfig().catch(() => null);
+  if (!config) return "";
+  // Android app: Firebase Cloud Messaging, only once the app carries the
+  // push plugin and the server has Firebase set up.
+  if (Capacitor.isNativePlatform()) {
+    if (!config.fcm || !Capacitor.isPluginAvailable("PushNotifications")) return "";
+    const perm = await PushNotifications.checkPermissions();
+    if (perm.receive !== "granted") return "";
+    if (!nativeListeners) {
+      nativeListeners = true;
+      // The server sends to channel "messages" (shared/push.js): loud, on the lock screen.
+      await PushNotifications.createChannel({ id: "messages", name: "Messages", description: "New messages and requests", importance: 5, visibility: 1, vibration: true }).catch(() => {});
+      await PushNotifications.addListener("registration", ({ value }) => savePushSubscription({ kind: "fcm", token: value }).catch(() => {}));
+      await PushNotifications.addListener("pushNotificationActionPerformed", (event) => {
+        const url = event?.notification?.data?.url;
+        if (url) window.dispatchEvent(new CustomEvent("datachat:open-url", { detail: url }));
+      });
+    }
+    await PushNotifications.register();
+    return "app";
+  }
+  // Browsers: Web Push through the service worker.
+  if (!config.webPush || !("serviceWorker" in navigator) || !("PushManager" in window)) return "";
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") return "";
+  const registration = await navigator.serviceWorker.ready;
+  let subscription = await registration.pushManager.getSubscription();
+  if (!subscription)
+    subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToBytes(config.vapidPublicKey) });
+  await savePushSubscription(subscription.toJSON());
+  return "web";
+}
+
+/** Sign-out: this device stops receiving the member's notifications. */
+export async function dropPushSubscription() {
+  try {
+    if (!("serviceWorker" in navigator)) return;
+    const registration = await navigator.serviceWorker.getRegistration();
+    const subscription = await registration?.pushManager?.getSubscription();
+    if (!subscription) return;
+    await removePushSubscription({ endpoint: subscription.endpoint }).catch(() => {});
+    await subscription.unsubscribe();
+  } catch {
+    /* nothing registered */
+  }
+}
+
+/** True when notifications can reach this device with DataChat closed. */
+export async function pushReady() {
+  try {
+    if (Capacitor.isNativePlatform()) return Capacitor.isPluginAvailable("PushNotifications") && (await getPushConfig()).fcm;
+    const registration = await navigator.serviceWorker?.getRegistration();
+    return Boolean(await registration?.pushManager?.getSubscription());
+  } catch {
+    return false;
   }
 }
 

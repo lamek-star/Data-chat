@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "27691148511",
+    "project_id": "chatdata-11232",
+    "storage_bucket": "chatdata-11232.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:27691148511:android:1682005934d45ac626756a",
+        "android_client_info": {
+          "package_name": "com.lamekstar.datachat"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBSJKcwyjAP2Or0z5uE7kz6HVoOdFgcekE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

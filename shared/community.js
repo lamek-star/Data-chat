@@ -8,6 +8,7 @@
 // allows subgroups; joining a member's group needs the owner's approval.
 import { ApiError, requireAdmin } from "./data.js";
 import { recordAudit } from "./audit.js";
+import { notifyLater } from "./push.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 export const OFFER_TTL_MS = 30 * DAY;
@@ -142,6 +143,14 @@ export async function adminReviewOffer(env, user, { id, status, note } = {}, now
   ).bind(status, adminNote, user.id, now, status, now + OFFER_TTL_MS, id).run();
   if (!result.meta?.changes) throw new ApiError(404, "Offer not found.");
   await recordAudit(env, user, "offer.review", id, { status, ...(adminNote ? { note: adminNote } : {}) });
+  const owner = await env.DB.prepare("SELECT owner_id FROM rate_offers WHERE id = ?").bind(id).first();
+  if (owner)
+    notifyLater(env, owner.owner_id, {
+      title: status === "approved" ? "Your rate offer is live" : "Your rate offer wasn't approved",
+      body: status === "approved" ? "Members can now see it on the Rates page for 30 days." : adminNote || "Open Rates to see the reason.",
+      tag: "offers",
+      url: "/?page=rates",
+    });
   return { id, status };
 }
 
@@ -244,6 +253,12 @@ export async function joinCommunity(env, user, { id } = {}, now = Date.now()) {
     `INSERT INTO community_requests (community_id, user_id, status, created_at) VALUES (?, ?, 'pending', ?)
      ON CONFLICT(community_id, user_id) DO UPDATE SET status = 'pending', created_at = excluded.created_at, decided_at = NULL, decided_by = NULL`,
   ).bind(id, user.id, now).run();
+  notifyLater(env, community.owner_id, {
+    title: "New join request",
+    body: `${user.display_name || "A member"} wants to join ${community.name}`,
+    tag: "community",
+    url: "/?page=portal",
+  });
   return { status: "pending" };
 }
 
@@ -256,8 +271,10 @@ export async function decideJoinRequest(env, user, { id, userId, approve } = {},
     "UPDATE community_requests SET status = ?, decided_at = ?, decided_by = ? WHERE community_id = ? AND user_id = ? AND status = 'pending'",
   ).bind(decision, now, user.id, id, userId).run();
   if (!result.meta?.changes) throw new ApiError(404, "This request was already answered or withdrawn.");
-  if (decision === "approved")
+  if (decision === "approved") {
     await env.DB.prepare("INSERT OR IGNORE INTO community_members (community_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?)").bind(id, userId, now).run();
+    notifyLater(env, userId, { title: "You're in", body: `You joined ${community.name}`, tag: "community", url: "/?page=portal" });
+  }
   return { status: decision };
 }
 

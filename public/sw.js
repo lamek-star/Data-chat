@@ -4,7 +4,7 @@
 // Private data (records, messages) is kept by the app itself in IndexedDB and
 // erased on sign-out; this cache holds no member data. Bumping CACHE deletes
 // older caches on activate.
-const CACHE = "datachat-shell-v3";
+const CACHE = "datachat-shell-v4";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/assets/datachat-transfer-ad.png", "/assets/datachat-logo.png"];
 // On a slow connection, don't keep the member staring at a blank screen:
 // after this long, open the saved copy (the fresh one still updates the cache).
@@ -88,5 +88,50 @@ self.addEventListener("fetch", (event) => {
     fetch(event.request)
       .then((response) => save(event.request, response))
       .catch(() => caches.match(event.request).then((hit) => hit || Response.error())),
+  );
+});
+
+// ---- Push notifications (shared/push.js sends them, encrypted) ----
+// The payload says who wrote and what kind of thing arrived; never the text.
+self.addEventListener("push", (event) => {
+  let note = {};
+  try {
+    note = event.data ? event.data.json() : {};
+  } catch {
+    note = { title: "DataChat", body: event.data ? event.data.text() : "" };
+  }
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      // DataChat open and in front: it shows its own banner, no duplicate.
+      if (windows.some((w) => w.visibilityState === "visible" && w.focused)) return;
+      await self.registration.showNotification(note.title || "DataChat", {
+        body: note.body || "",
+        tag: note.tag || "datachat",
+        renotify: true,
+        icon: "/assets/email-logo.png",
+        badge: "/assets/email-logo.png",
+        data: { url: note.url || "/" },
+      });
+    })(),
+  );
+});
+
+// Tapping a notification opens that chat (or page), reusing an open window.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || "/", self.location.origin);
+  if (target.origin !== self.location.origin) return;
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const open = windows.find((w) => new URL(w.url).origin === self.location.origin);
+      if (open) {
+        await open.focus();
+        open.postMessage({ type: "datachat-open", url: target.pathname + target.search });
+        return;
+      }
+      await self.clients.openWindow(target.href);
+    })(),
   );
 });

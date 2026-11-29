@@ -493,3 +493,16 @@ export async function decideCommunityRequest(id, userId, approve) {
 export async function leaveCommunity(id) {
   return api("/api/communities/leave", { method: "POST", body: { id } });
 }
+
+// ------------------------------------------------------------------ push --
+
+export async function getPushConfig() {
+  return api("/api/push/config");
+}
+/** Registers this browser or phone to receive notifications while DataChat is closed. */
+export async function savePushSubscription(subscription) {
+  return api("/api/push/subscribe", { method: "POST", body: subscription });
+}
+export async function removePushSubscription(subscription) {
+  return api("/api/push/unsubscribe", { method: "POST", body: subscription });
+}
