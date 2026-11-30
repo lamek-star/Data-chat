@@ -801,6 +801,11 @@ function App() {
     return () => window.removeEventListener(OPEN_CHAT_EVENT, open);
   }, []);
 
+  // A new page starts at its top (on phones the content area scrolls, not the window).
+  useEffect(() => {
+    document.querySelector(".app > main")?.scrollTo(0, 0);
+  }, [page]);
+
   // Push: register this device once signed in, so notifications arrive with
   // DataChat closed (only when the member already allowed notifications).
   useEffect(() => {
@@ -3186,7 +3191,15 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
       recorder.start(250);
       recorderRef.current = recorder;
       setRecording(true);
-    } catch (error) { setToast(`Microphone unavailable: ${error.message}`); }
+    } catch (error) {
+      setToast(
+        error?.name === "NotAllowedError" || error?.name === "SecurityError"
+          ? "DataChat isn't allowed to use the microphone. Allow it in your phone's Settings > Apps > DataChat > Permissions."
+          : error?.name === "NotFoundError"
+            ? "No microphone was found on this device."
+            : `Microphone unavailable: ${error?.message || error}`,
+      );
+    }
   };
   const scrolledChatRef = useRef(null);
   useEffect(() => {

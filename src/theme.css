@@ -748,3 +748,42 @@ header h2 {
   gap: 8px;
   color: var(--ink-2);
 }
+
+/* ---- Phones: a fixed app frame ----
+   The screen itself never scrolls; only the content area above the menu
+   does. Android's WebView doesn't keep position:fixed bars reliably while
+   the whole page scrolls, so the menu could drift away with the content. */
+@media (max-width: 780px) {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  #root {
+    height: 100%;
+  }
+  .app {
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 0;
+  }
+  .app > main {
+    flex: 1;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: calc(88px + var(--sab));
+  }
+  .app:has(.chat:not(.empty-chat)) > main {
+    padding-bottom: 0;
+    overflow: hidden;
+  }
+  .mobile-nav {
+    position: fixed;
+    flex: none;
+  }
+}
