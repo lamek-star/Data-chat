@@ -558,6 +558,15 @@ function useCurrencyCodes(includeOther = false) {
   }, []);
   return includeOther ? [...codes, "Other"] : codes;
 }
+/** The message box grows with its text up to about six lines, then scrolls. */
+function growComposer(el) {
+  if (!el) return;
+  el.style.height = "auto";
+  const borders = el.offsetHeight - el.clientHeight;
+  const full = el.scrollHeight + borders;
+  el.style.height = `${Math.min(full, 150)}px`;
+  el.style.overflowY = full > 150 ? "auto" : "hidden";
+}
 function Icon({ name, size = 18 }) {
   const C = I[name] || I.Circle;
   return <C size={size} strokeWidth={1.8} />;
@@ -3134,6 +3143,7 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
       }),
     };
     inp.value = "";
+    growComposer(inp);
     inp.focus();
     save((d) => ({
       ...d,
@@ -3401,11 +3411,22 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
               >
                 <Icon name="Paperclip" />
               </button>
-              <input
+              {/* Grows upward with the text, like other chat apps. On phones
+                  Enter adds a line (send with the button); on a computer
+                  Enter sends and Shift+Enter adds a line. */}
+              <textarea
                 name="message"
+                rows={1}
                 aria-label="Message"
                 disabled={c.blocked}
                 placeholder="Write a secure message…"
+                onInput={(e) => growComposer(e.currentTarget)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+                    e.preventDefault();
+                    e.currentTarget.form.requestSubmit();
+                  }
+                }}
               />
               <button className="send" aria-label="Send" disabled={c.blocked}>
                 <Icon name="Send" />

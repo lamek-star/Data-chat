@@ -787,3 +787,97 @@ header h2 {
     flex: none;
   }
 }
+
+/* ---- Message box: grows upward with the text (src/App.jsx growComposer) ---- */
+.composer {
+  align-items: flex-end;
+}
+.composer textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 150px;
+  padding: 11px 16px;
+  border-radius: 22px;
+  resize: none;
+  overflow-y: hidden;
+  font: inherit;
+  line-height: 1.4; /* after "font", which would reset it */
+  background: rgba(255, 236, 220, 0.06);
+  border: 1px solid var(--line-2);
+  color: var(--ink);
+  caret-color: var(--gold);
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+.composer textarea::placeholder {
+  color: #b2aba5;
+  opacity: 1;
+  /* One line: a wrapped placeholder would make the empty box two lines tall. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.composer textarea:focus {
+  outline: none;
+  border-color: rgba(242, 166, 121, 0.55);
+  box-shadow: 0 0 0 3px rgba(242, 166, 121, 0.14);
+}
+.composer textarea:disabled {
+  opacity: 0.55;
+}
+.composer > .icon-btn,
+.composer > .send {
+  flex: none;
+  margin-bottom: 1px;
+}
+/* Line breaks typed in a message stay in the bubble. */
+.bubble {
+  white-space: pre-wrap;
+}
+
+/* ---- Phones: a solid menu docked to the bottom edge, like WhatsApp ----
+   No glass: nothing shows through it, and it sits flush with the screen
+   edge instead of floating. */
+@media (max-width: 780px) {
+  .mobile-nav {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(64px + var(--sab));
+    padding: 0 6px var(--sab);
+    border: 0;
+    border-top: 1px solid rgba(255, 236, 220, 0.1);
+    border-radius: 0;
+    background: #17120f;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .mobile-pill {
+    top: 7px;
+    height: 50px;
+  }
+  .mobile-pill::before {
+    inset: 0 8%;
+    background: rgba(242, 166, 121, 0.16);
+    border-color: rgba(242, 166, 121, 0.3);
+  }
+  .mobile-nav button.active {
+    color: var(--gold2);
+  }
+  .app > main {
+    padding-bottom: calc(76px + var(--sab));
+  }
+  .toast {
+    bottom: calc(76px + var(--sab));
+  }
+  /* The chat's top bar and message box are solid too. */
+  .chat-head,
+  .composer {
+    background: #17120f;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
