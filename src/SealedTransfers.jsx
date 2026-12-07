@@ -2,6 +2,7 @@
 // The sender locks a transfer to a receiver; the QR code holds only a link
 // with a random code. The receiver opens it with their fingerprint, face or
 // device PIN (a passkey), and the server checks that before showing details.
+import { Select } from "./ui/Select";
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import QRCode from "qrcode";
@@ -174,13 +175,13 @@ export function LockedShareSection({ details, reference, contacts, onSendInChat,
       </div>
       {!sealed ? (
         <div className="contact-send">
-          <select aria-label="Receiver" value={contactId} onChange={(e) => setContactId(e.target.value)}>
+          <Select aria-label="Receiver" value={contactId} onChange={(e) => setContactId(e.target.value)}>
             {cloudContacts.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
-          </select>
+          </Select>
           <button className="primary" onClick={lock} disabled={busy || !contact}>
             <LockKeyhole size={16} />
             {busy ? "Locking…" : "Create locked QR"}

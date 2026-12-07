@@ -4,9 +4,21 @@
  * the amount (shared/receipts.js stores nothing else). Their answer comes
  * back to the sender's app, which updates its own record.
  */
+import { Select } from "./ui/Select";
 import React, { useEffect, useRef, useState } from "react";
-import { CheckCircle2, CircleHelp, Clock3, ShieldCheck, XCircle } from "lucide-react";
-import { cancelReceipt, listReceipts, requestReceipt, respondReceipt } from "./cloud/cloudClient";
+import { CheckCircle2, CircleHelp, Clock3, QrCode, ScanLine, ShieldCheck, WifiOff, XCircle } from "lucide-react";
+import QRCode from "qrcode";
+import {
+  cancelReceipt,
+  listReceipts,
+  registerReceiptKey,
+  requestReceipt,
+  respondReceipt,
+  uploadOfflineReceipt,
+} from "./cloud/cloudClient";
+import { answerMessage, decodeCode, encodeCode, signatureToB64 } from "../shared/receiptProof.js";
+import { getDeviceKey, signWithDeviceKey } from "./lib/deviceKey";
+import { QrScanner } from "./ui/QrScanner";
 
 export const RECEIPTS_CHANGED = "datachat:receipts-changed";
 const changed = () => window.dispatchEvent(new CustomEvent(RECEIPTS_CHANGED));
@@ -78,13 +90,13 @@ export function ReceiptRequestSection({ record, contacts, setToast }) {
         </p>
       ) : (
         <div className="contact-send">
-          <select aria-label="Receiver to confirm" value={contactId} onChange={(e) => setContactId(e.target.value)}>
+          <Select aria-label="Receiver to confirm" value={contactId} onChange={(e) => setContactId(e.target.value)}>
             {cloudContacts.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
-          </select>
+          </Select>
           <button className="primary" onClick={ask} disabled={busy || !contact}>
             <CheckCircle2 size={16} />
             {busy ? "Sending…" : "Ask to confirm"}
@@ -263,6 +275,214 @@ export function useReceiptSync({ enabled, userId, save, records }) {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", run);
       window.removeEventListener(RECEIPTS_CHANGED, run);
+    };
+  }, [enabled, userId]);
+}
+
+// ===================================== in person, with no internet ======
+// Sender shows a question QR (DCR1) -> receiver scans, answers, and shows an
+// answer QR (DCR2) signed on their phone -> sender scans it: the record is
+// marked received at once. Back online, the signed answer is uploaded and
+// checked by the server (shared/receiptOffline.js).
+
+const randomNonce = () => {
+  const bytes = crypto.getRandomValues(new Uint8Array(18));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+};
+function QrImage({ text, label }) {
+  const [src, setSrc] = useState("");
+  useEffect(() => {
+    QRCode.toDataURL(text, { width: 320, margin: 2, errorCorrectionLevel: "M" }).then(setSrc).catch(() => setSrc(""));
+  }, [text]);
+  return src ? <img className="receipt-qr" src={src} alt={label} /> : <div className="receipt-qr" aria-busy="true" />;
+}
+
+/** In the record's share window: confirm face to face, no internet needed. */
+export function InPersonReceiptSection({ record, user, save, setToast }) {
+  const [question, setQuestion] = useState(null);
+  const [scanning, setScanning] = useState(false);
+  const done = record.receiptStatus === "received" && record.receiptMethod === "in_person";
+  const start = () => {
+    const nonce = record.offlineReceipt?.nonce || randomNonce();
+    const q = { r: record.id, a: Number(record.amount), c: record.currency || "USD", n: nonce, s: user.id, sn: user.name };
+    // Remember the one-time code on the record, so only the answer to this question is accepted.
+    save((d) => ({ ...d, records: d.records.map((r) => (r.id === record.id ? { ...r, offlineReceipt: { nonce, createdAt: Date.now() } } : r)) }));
+    setQuestion(q);
+  };
+  const onScan = (text) => {
+    setScanning(false);
+    const ans = decodeCode("DCR2", text);
+    if (!ans) return setToast(decodeCode("DCR1", text) ? "That's your own question code. Scan the receiver's answer." : "That isn't a DataChat receipt answer.");
+    if (ans.r !== question.r || ans.n !== question.n || Number(ans.a) !== question.a || ans.c !== question.c)
+      return setToast("That answer is for a different transaction or an older question.");
+    const received = Boolean(ans.ok);
+    save((d) => ({
+      ...d,
+      records: d.records.map((r) =>
+        r.id === record.id
+          ? {
+              ...r,
+              ...(received ? { status: "Completed", tag: "Received" } : { tag: "Not received" }),
+              receiptStatus: received ? "received" : "not_received",
+              receiptMethod: "in_person",
+              receivedBy: ans.un || "Receiver",
+              receivedAt: new Date(Number(ans.t) || Date.now()).toISOString(),
+              receiptProof: ans,
+              receiptVerified: false,
+            }
+          : r,
+      ),
+    }));
+    setQuestion(null);
+    setToast(received ? `${ans.un || "The receiver"} confirmed it in person` : `${ans.un || "The receiver"} says it did not arrive`);
+    window.dispatchEvent(new CustomEvent(RECEIPTS_UPLOAD));
+  };
+  return (
+    <div className="receipt-ask">
+      <div className="premium-note">
+        <WifiOff size={18} />
+        <div>
+          <b>Confirm in person, no internet needed</b>
+          <small>
+            The receiver scans your code with DataChat and taps "I received it". Then you scan the code their phone shows.
+            Their answer is signed on their phone, so it can't be faked.
+          </small>
+        </div>
+      </div>
+      {done ? (
+        <p className="receipt-sent">
+          <CheckCircle2 size={15} /> Confirmed in person by {record.receivedBy}
+          {record.receiptVerified ? " · verified" : " · will be verified when online"}
+        </p>
+      ) : !question ? (
+        <button className="secondary" onClick={start}>
+          <QrCode size={16} /> Show confirmation code
+        </button>
+      ) : (
+        <div className="receipt-inperson">
+          <QrImage text={encodeCode("DCR1", question)} label={`Receipt confirmation code for ${record.id}`} />
+          <ol>
+            <li>The receiver opens DataChat › Transactions › <b>Confirm a payment</b> and scans this.</li>
+            <li>They tap "I received it". Their phone shows an answer code.</li>
+            <li>Scan their answer:</li>
+          </ol>
+          <button className="primary" onClick={() => setScanning(true)}>
+            <ScanLine size={16} /> Scan their answer
+          </button>
+        </div>
+      )}
+      {scanning && <QrScanner title="Scan the receiver's answer" hint="Point the camera at the code on the receiver's phone." onResult={onScan} close={() => setScanning(false)} />}
+    </div>
+  );
+}
+
+/** The receiver: confirm a payment from a scanned question code, then show the signed answer. */
+export function ReceiptAskModal({ code, user, close, setToast }) {
+  const q = decodeCode("DCR1", code);
+  const [answerCode, setAnswerCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const valid = q && typeof q.r === "string" && Number(q.a) > 0 && typeof q.c === "string" && typeof q.n === "string";
+  const answer = async (ok) => {
+    setBusy(true);
+    try {
+      const a = { r: q.r, a: q.a, c: q.c, n: q.n, ok, u: user.id, un: user.name, t: Date.now() };
+      const { keyId, signature } = await signWithDeviceKey(user.id, answerMessage(a));
+      setAnswerCode(encodeCode("DCR2", { ...a, k: keyId, sig: signatureToB64(signature) }));
+      window.dispatchEvent(new CustomEvent(RECEIPTS_UPLOAD)); // registers this phone's key when online
+    } catch (e) {
+      setToast(`Could not create the answer: ${e.message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+      <section className="modal receipt-ask-modal" role="dialog" aria-modal="true" aria-labelledby="receipt-ask-title">
+        <div className="modal-head">
+          <h2 id="receipt-ask-title">{answerCode ? "Show this to the sender" : "Confirm a payment"}</h2>
+          <button className="icon-btn" onClick={close} aria-label="Close">
+            <XCircle size={18} />
+          </button>
+        </div>
+        {!valid ? (
+          <p className="muted">This isn't a DataChat payment confirmation code.</p>
+        ) : answerCode ? (
+          <div className="receipt-inperson">
+            <QrImage text={answerCode} label="Your signed answer" />
+            <p className="muted">
+              {q.sn || "The sender"} scans this to finish. It works without internet and is signed by your phone, so nobody can change it.
+            </p>
+            <button className="secondary" onClick={close}>
+              Done
+            </button>
+          </div>
+        ) : (
+          <div className="receipt-card them" style={{ width: "100%" }}>
+            <span className="receipt-kicker">From {q.sn || "a DataChat member"}</span>
+            <b className="receipt-amount">{money(q.a, q.c)}</b>
+            <span className="receipt-ref">Reference {q.r}</span>
+            <div className="receipt-actions">
+              <button className="primary" disabled={busy} onClick={() => answer(true)}>
+                <CheckCircle2 size={16} /> I received it
+              </button>
+              <button className="secondary" disabled={busy} onClick={() => answer(false)}>
+                <XCircle size={16} /> Not received
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export const RECEIPTS_UPLOAD = "datachat:receipts-upload";
+
+/**
+ * When online: registers this phone's public key, and uploads in-person
+ * answers the sender scanned offline so the server can check them.
+ */
+export function useOfflineReceiptUpload({ enabled, userId, save, records }) {
+  const live = useRef({ save, records });
+  live.current = { save, records };
+  useEffect(() => {
+    if (!enabled || !userId) return undefined;
+    let stopped = false;
+    const run = async () => {
+      try {
+        const key = await getDeviceKey(userId);
+        const flag = `dc-receipt-key-${userId}-${key.keyId}`;
+        if (!localStorage.getItem(flag)) {
+          await registerReceiptKey(key.keyId, key.publicJwk);
+          localStorage.setItem(flag, "1");
+        }
+      } catch {
+        /* offline or storage blocked: try again later */
+      }
+      const waiting = live.current.records.filter((r) => r.owner === userId && r.receiptProof && !r.receiptVerified && !r.receiptRejected);
+      for (const r of waiting) {
+        if (stopped) return;
+        let patch = null;
+        try {
+          await uploadOfflineReceipt({ reference: r.id, amount: Number(r.amount), currency: r.currency || "USD", nonce: r.offlineReceipt?.nonce || r.receiptProof.n, answer: r.receiptProof });
+          patch = { receiptVerified: true };
+        } catch (e) {
+          if (e.status === 422 || e.status === 400)
+            patch = { receiptRejected: true, receiptVerified: false, tag: "Proof rejected", receiptStatus: "rejected", status: "Pending" };
+          // 409: the receiver's phone hasn't registered yet; network errors: try later.
+        }
+        if (patch) live.current.save((d) => ({ ...d, records: d.records.map((x) => (x.id === r.id ? { ...x, ...patch } : x)) }));
+      }
+    };
+    run();
+    const timer = setInterval(run, 120_000);
+    window.addEventListener("online", run);
+    window.addEventListener(RECEIPTS_UPLOAD, run);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      window.removeEventListener("online", run);
+      window.removeEventListener(RECEIPTS_UPLOAD, run);
     };
   }, [enabled, userId]);
 }

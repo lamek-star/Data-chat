@@ -75,7 +75,7 @@ export async function createReceipt(env, user, body = {}, now = Date.now()) {
 export async function listReceipts(env, user, box) {
   if (box === "sent") {
     const { results } = await env.DB.prepare(
-      `SELECT r.id, r.reference, r.status, r.note, r.created_at, r.responded_at, u.display_name AS recipient_name
+      `SELECT r.id, r.reference, r.status, r.note, r.method, r.created_at, r.responded_at, u.display_name AS recipient_name
        FROM receipt_requests r JOIN users u ON u.id = r.recipient_id
        WHERE r.sender_id = ? ORDER BY r.created_at DESC LIMIT 500`,
     ).bind(user.id).all();
@@ -85,6 +85,7 @@ export async function listReceipts(env, user, box) {
       status: r.status,
       note: r.note || "",
       recipientName: r.recipient_name || "Receiver",
+      method: r.method || "chat",
       createdAt: r.created_at,
       respondedAt: r.responded_at,
     }));

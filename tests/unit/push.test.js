@@ -114,7 +114,8 @@ describe("sending", () => {
   let env, ana, ben, browser, sent;
   // Pushes run in the background after the response; wait for one to arrive.
   const delivered = async () => {
-    for (let i = 0; i < 100 && !sent.length; i++) await new Promise((r) => setTimeout(r, 10));
+    // Up to 5 s: encrypting the push can be slow while the whole suite runs in parallel.
+    for (let i = 0; i < 500 && !sent.length; i++) await new Promise((r) => setTimeout(r, 10));
     return sent;
   };
   beforeEach(async () => {
@@ -174,6 +175,7 @@ describe("sending", () => {
   });
 
   it("tells a group owner about a join request", async () => {
+    await call(env, "/api/communities/join", { method: "POST", token: ben.token, body: { id: "community-uae" } });
     const group = await call(env, "/api/communities", { method: "POST", token: ben.token, body: { parentId: "community-uae", name: "Ben's Group", location: "Dubai", purpose: "A test group for push notices." } });
     const { id } = await group.json();
     sent.length = 0;

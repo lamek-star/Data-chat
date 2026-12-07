@@ -32,3 +32,6 @@ android-keys/
 *.jks
 *.keystore
 android/keystore.properties
+
+# Firebase service account keys are secrets: never commit them.
+*firebase-adminsdk*.json

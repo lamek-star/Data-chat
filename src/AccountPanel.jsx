@@ -3,17 +3,12 @@
 import React, { useState } from "react";
 import { Download, Trash2, TriangleAlert } from "lucide-react";
 import { deleteMyAccount, exportMyAccount } from "./cloud/cloudClient";
+import { saveFile } from "./lib/saveFile";
 
 const WORKSPACE_KEY = "datachat-v1";
 
-function saveJson(data, filename) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-}
+// Browsers download; the Android app opens the share sheet.
+const saveJson = (data, filename) => saveFile(filename, JSON.stringify(data, null, 2), "application/json");
 
 export function AccountPanel({ user, setToast }) {
   const [busy, setBusy] = useState(""),

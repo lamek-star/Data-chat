@@ -109,6 +109,7 @@ describe("communities", () => {
   });
 
   it("let a member create a group; joining it needs the owner's approval", async () => {
+    await as(ana, "/api/communities/join", { method: "POST", body: { id: "community-uae" } });
     const create = await as(ana, "/api/communities", {
       method: "POST",
       body: { parentId: "community-uae", name: "Deira Senders", location: "Deira, Dubai", purpose: "Weekly cash handoffs in Deira." },
@@ -136,6 +137,7 @@ describe("communities", () => {
   });
 
   it("let an owner decline, and the member ask again later", async () => {
+    await as(ana, "/api/communities/join", { method: "POST", body: { id: "community-uae" } });
     await as(ana, "/api/communities", { method: "POST", body: { parentId: "community-uae", name: "Sharjah Group", location: "Sharjah", purpose: "Sharjah members helping each other." } });
     const group = await find(ana, "Sharjah Group");
     await as(ben, "/api/communities/join", { method: "POST", body: { id: group.id } });
@@ -145,11 +147,23 @@ describe("communities", () => {
   });
 
   it("only allow groups under communities that accept them, with valid details", async () => {
+    await as(ana, "/api/communities/join", { method: "POST", body: { id: "community-uae" } });
+    await as(ben, "/api/communities/join", { method: "POST", body: { id: "community-uae" } });
     await as(ana, "/api/communities", { method: "POST", body: { parentId: "community-uae", name: "Closed Group", location: "Dubai", purpose: "A group that takes no subgroups." } });
     const closed = await find(ana, "Closed Group");
     expect((await as(ben, "/api/communities", { method: "POST", body: { parentId: closed.id, name: "Below closed", location: "Dubai", purpose: "Should not be allowed here." } })).status).toBe(400);
     expect((await as(ben, "/api/communities", { method: "POST", body: { parentId: "nope-missing", name: "Lost", location: "Dubai", purpose: "Parent does not exist at all." } })).status).toBe(404);
     expect((await as(ben, "/api/communities", { method: "POST", body: { parentId: "community-uae", name: "x", location: "Dubai", purpose: "short" } })).status).toBe(400);
+  });
+
+  it("refuse a group beneath a community you are not in", async () => {
+    const res = await as(ben, "/api/communities", { method: "POST", body: { parentId: "community-uae", name: "Outsider Group", location: "Dubai", purpose: "Ben is not a member of the parent." } });
+    expect(res.status).toBe(403);
+    expect((await json(res)).error).toMatch(/Join UAE Habesha Network first/);
+    expect(await find(ben, "Outsider Group")).toBeUndefined();
+    // After joining, the same request works.
+    await as(ben, "/api/communities/join", { method: "POST", body: { id: "community-uae" } });
+    expect((await as(ben, "/api/communities", { method: "POST", body: { parentId: "community-uae", name: "Outsider Group", location: "Dubai", purpose: "Ben is now a member of the parent." } })).status).toBe(200);
   });
 
   it("are created and archived by administrators in the dashboard", async () => {

@@ -522,3 +522,24 @@ export async function respondReceipt(id, received, note = "") {
 export async function cancelReceipt(id) {
   return api("/api/receipts/cancel", { method: "POST", body: { id } });
 }
+
+// ---- Community group chat (shared/communityChat.js) ----
+export async function listGroupMessages(id, since) {
+  const q = new URLSearchParams({ id, ...(since ? { since: String(since) } : {}) });
+  return (await api(`/api/communities/messages?${q}`)).messages;
+}
+export async function sendGroupMessage(body) {
+  return (await api("/api/communities/messages", { method: "POST", body })).message;
+}
+export async function listGroupMembers(id) {
+  return (await api(`/api/communities/members?id=${encodeURIComponent(id)}`)).members;
+}
+
+// ---- In-person receipt confirmation (shared/receiptOffline.js) ----
+export async function registerReceiptKey(keyId, jwk) {
+  return api("/api/receipts/device-key", { method: "POST", body: { keyId, jwk } });
+}
+/** Uploads a receiver's signed answer scanned offline. Throws with .status 409 while it can't be checked yet. */
+export async function uploadOfflineReceipt(body) {
+  return api("/api/receipts/offline", { method: "POST", body });
+}

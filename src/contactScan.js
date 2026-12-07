@@ -56,6 +56,8 @@ export function parseContactScan(raw) {
   }
 
   if (/^DCS1:/i.test(text)) return { kind: "seal", value: text };
+  if (/^DCR1:/i.test(text)) return { kind: "receipt-ask", value: text };
+  if (/^DCR2:/i.test(text)) return { kind: "receipt-answer" };
   const code = normalizeContactCode(text);
   return code ? { contactCode: code } : { kind: "unknown" };
 }
@@ -65,6 +67,8 @@ export function scanProblem(kind) {
   switch (kind) {
     case "transaction":
       return "That is a transaction QR, not a contact. Open it from Transactions instead.";
+    case "receipt-answer":
+      return "That is a payment answer code. The sender scans it from their transaction's Confirm in person.";
     case "seal":
       return "That is a locked transfer. Open it from Transactions › Open locked transfer.";
     case "saved-contact":

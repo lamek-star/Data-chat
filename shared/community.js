@@ -9,6 +9,7 @@
 import { ApiError, requireAdmin } from "./data.js";
 import { recordAudit } from "./audit.js";
 import { notifyLater } from "./push.js";
+import { postNotice } from "./communityChat.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 export const OFFER_TTL_MS = 30 * DAY;
@@ -227,6 +228,9 @@ export async function createCommunity(env, user, body = {}, now = Date.now()) {
   const parent = await activeCommunity(env, body.parentId);
   if (!parent.allow_subgroups) throw new ApiError(400, "This community doesn't allow groups beneath it.");
   if (parent.level + 1 > MAX_LEVEL) throw new ApiError(400, "Groups can't be nested any deeper.");
+  // Only people inside a community may start a group beneath it.
+  const inside = await env.DB.prepare("SELECT 1 FROM community_members WHERE community_id = ? AND user_id = ?").bind(parent.id, user.id).first();
+  if (!inside) throw new ApiError(403, `Join ${parent.name} first to start a group beneath it.`);
   const owned = await env.DB.prepare("SELECT COUNT(*) AS n FROM communities WHERE owner_id = ? AND status = 'active'").bind(user.id).first();
   if (Number(owned?.n) >= MAX_OWNED_GROUPS) throw new ApiError(429, `You can run up to ${MAX_OWNED_GROUPS} groups.`);
   const f = communityFields(body);
@@ -237,6 +241,7 @@ export async function createCommunity(env, user, body = {}, now = Date.now()) {
     ).bind(id, f.name, f.location, f.purpose, parent.id, parent.level + 1, user.id, f.allowSubgroups ? 1 : 0, now),
     env.DB.prepare("INSERT INTO community_members (community_id, user_id, role, joined_at) VALUES (?, ?, 'owner', ?)").bind(id, user.id, now),
   ]);
+  await postNotice(env, id, `${user.display_name || "A member"} started ${f.name}`, now);
   return { id };
 }
 
@@ -247,6 +252,7 @@ export async function joinCommunity(env, user, { id } = {}, now = Date.now()) {
   if (member) return { status: "member" };
   if (!community.owner_id) {
     await env.DB.prepare("INSERT OR IGNORE INTO community_members (community_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?)").bind(id, user.id, now).run();
+    await postNotice(env, id, `${user.display_name || "A member"} joined`, now);
     return { status: "member" };
   }
   await env.DB.prepare(
@@ -273,6 +279,8 @@ export async function decideJoinRequest(env, user, { id, userId, approve } = {},
   if (!result.meta?.changes) throw new ApiError(404, "This request was already answered or withdrawn.");
   if (decision === "approved") {
     await env.DB.prepare("INSERT OR IGNORE INTO community_members (community_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?)").bind(id, userId, now).run();
+    const joiner = await env.DB.prepare("SELECT display_name FROM users WHERE id = ?").bind(userId).first();
+    await postNotice(env, id, `${joiner?.display_name || "A member"} joined`, now);
     notifyLater(env, userId, { title: "You're in", body: `You joined ${community.name}`, tag: "community", url: "/?page=portal" });
   }
   return { status: decision };
@@ -285,6 +293,7 @@ export async function leaveCommunity(env, user, { id } = {}) {
     env.DB.prepare("DELETE FROM community_members WHERE community_id = ? AND user_id = ?").bind(id, user.id),
     env.DB.prepare("DELETE FROM community_requests WHERE community_id = ? AND user_id = ?").bind(id, user.id),
   ]);
+  await postNotice(env, id, `${user.display_name || "A member"} left`);
   return { left: true };
 }
 

@@ -52,6 +52,8 @@ import {
   withdrawOffer,
 } from "./community.js";
 import { cancelReceipt, createReceipt, listReceipts, respondReceipt } from "./receipts.js";
+import { recordOfflineReceipt, registerDeviceKey } from "./receiptOffline.js";
+import { listGroupMembers, listGroupMessages, sendGroupMessage } from "./communityChat.js";
 import { createReport, listMyReports } from "./safety.js";
 import {
   createSeal,
@@ -212,11 +214,17 @@ async function memberRoutes(request, env, url, user) {
   if (pathname === "/api/communities" && m === "POST") return json(request, env, await createCommunity(env, user, await readJson(request)));
   if (pathname === "/api/communities/join" && m === "POST") return json(request, env, await joinCommunity(env, user, await readJson(request)));
   if (pathname === "/api/communities/decide" && m === "POST") return json(request, env, await decideJoinRequest(env, user, await readJson(request)));
+  if (pathname === "/api/communities/messages" && m === "GET")
+    return json(request, env, { messages: await listGroupMessages(env, user, { id: url.searchParams.get("id"), since: url.searchParams.get("since") }) });
+  if (pathname === "/api/communities/messages" && m === "POST") return json(request, env, { message: await sendGroupMessage(env, user, await readJson(request)) });
+  if (pathname === "/api/communities/members" && m === "GET") return json(request, env, { members: await listGroupMembers(env, user, { id: url.searchParams.get("id") }) });
   if (pathname === "/api/communities/leave" && m === "POST") return json(request, env, await leaveCommunity(env, user, await readJson(request)));
   // Passkeys (fingerprint / face unlock) and sealed transfers.
   if (pathname === "/api/receipts" && m === "POST") return json(request, env, await createReceipt(env, user, await readJson(request)));
   if (pathname === "/api/receipts" && m === "GET") return json(request, env, { receipts: await listReceipts(env, user, url.searchParams.get("box") === "sent" ? "sent" : "inbox") });
   if (pathname === "/api/receipts/respond" && m === "POST") return json(request, env, await respondReceipt(env, user, await readJson(request)));
+  if (pathname === "/api/receipts/device-key" && m === "POST") return json(request, env, await registerDeviceKey(env, user, await readJson(request)));
+  if (pathname === "/api/receipts/offline" && m === "POST") return json(request, env, await recordOfflineReceipt(env, user, await readJson(request)));
   if (pathname === "/api/receipts/cancel" && m === "POST") return json(request, env, await cancelReceipt(env, user, await readJson(request)));
   if (pathname === "/api/passkeys" && m === "GET") return json(request, env, { passkeys: await listPasskeys(env, user) });
   if (pathname === "/api/passkeys/register/options" && m === "POST") return json(request, env, await passkeyRegistrationOptions(env, user));
@@ -329,7 +337,7 @@ export async function handleApi(request, env, deps = {}) {
       return json(request, env, { url: session.url });
     }
 
-    const known = /^\/api\/(data|profiles?|profile\/photo|messages(\/read)?|pro\/redeem|reports|push\/(config|subscribe|unsubscribe)|rates\/offers(\/withdraw)?|communities(\/(join|decide|leave))?|account\/(export|delete)|passkeys(\/register\/(options|verify)|\/remove)?|sealed(\/open(\/options)?)?|receipts(\/(respond|cancel))?)$/.test(url.pathname);
+    const known = /^\/api\/(data|profiles?|profile\/photo|messages(\/read)?|pro\/redeem|reports|push\/(config|subscribe|unsubscribe)|rates\/offers(\/withdraw)?|communities(\/(join|decide|leave|messages|members))?|account\/(export|delete)|passkeys(\/register\/(options|verify)|\/remove)?|sealed(\/open(\/options)?)?|receipts(\/(respond|cancel|device-key|offline))?)$/.test(url.pathname);
     if (known) {
       if (!user) return json(request, env, { error: "Sign in to continue." }, 401);
       const response = await memberRoutes(request, env, url, user);

@@ -1,4 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Select } from "./ui/Select";
+import { saveFile } from "./lib/saveFile";
+import { GroupChat } from "./GroupChat";
 import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import {
@@ -66,7 +69,8 @@ import { clearSnapshot, lastUserId, loadSnapshot, markClean, mergeOfflineChanges
 import { CONTACT_ADDED_EVENT, OPEN_CHAT_EVENT, useMessaging } from "./useMessaging";
 import { dropPushSubscription, lastMessageByContact, messagePreview, syncPushSubscription, totalUnread, unreadByContact } from "./notify";
 import { NotificationsPanel } from "./NotificationsPanel";
-import { ReceiptChatCard, ReceiptRequestSection, useReceiptSync } from "./Receipts";
+import { InPersonReceiptSection, ReceiptAskModal, ReceiptChatCard, ReceiptRequestSection, useOfflineReceiptUpload, useReceiptSync } from "./Receipts";
+import { QrScanner } from "./ui/QrScanner";
 import { contactLink, normalizeContactCode, parseContactScan, scanProblem } from "./contactScan";
 import { downscaleImage } from "./lib/images";
 import { passwordProblem } from "./lib/passwordKey";
@@ -499,19 +503,13 @@ const transactionText = (data) =>
     `Security key: ${data.securityKey || "Not generated"}`,
     `Note: ${data.note || "None"}`,
   ].join("\n");
-const downloadText = (filename, content) => {
-  const url = URL.createObjectURL(
-    new Blob([content], { type: "text/plain;charset=utf-8" }),
-  );
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename.replaceAll(/[^a-z0-9._-]/gi, "-");
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-};
+// Browsers download; the Android app opens the share sheet (src/lib/saveFile.js).
+const downloadText = (filename, content) =>
+  saveFile(filename, content).catch((error) => alert(error.message));
 const countries = [
   "UAE",
   "Ethiopia",
+  "Eritrea",
   "USA",
   "UK",
   "Canada",
@@ -529,6 +527,7 @@ const priorityCurrencies = [
   "GBP",
   "SAR",
   "ETB",
+  "ERN",
   "CAD",
   "AUD",
   "CHF",
@@ -838,7 +837,12 @@ function App() {
       if (chat && /^[A-Za-z0-9_-]{1,64}$/.test(chat)) {
         setPage("home");
         setTimeout(() => window.dispatchEvent(new CustomEvent(OPEN_CHAT_EVENT, { detail: `cloud-${chat}` })), 0);
-      } else if (goTo === "rates" || goTo === "portal" || goTo === "records") setPage(goTo);
+      } else if (goTo === "rates" || goTo === "portal" || goTo === "records") {
+        setPage(goTo);
+        const groupId = target.searchParams.get("group");
+        if (goTo === "portal" && groupId && /^[A-Za-z0-9_-]{6,64}$/.test(groupId))
+          setTimeout(() => window.dispatchEvent(new CustomEvent("datachat:open-group", { detail: groupId })), 0);
+      }
     };
     const params = new URLSearchParams(window.location.search);
     if (params.has("chat") || params.has("page")) {
@@ -928,6 +932,21 @@ function App() {
   };
   // Receivers' "I received it" answers update the sender's own records.
   useReceiptSync({ enabled: Boolean(cloudReady), userId: user?.id, save, records: db.records });
+  // In-person (offline) answers are checked by the server once back online.
+  useOfflineReceiptUpload({ enabled: Boolean(cloudReady), userId: user?.id, save, records: db.records });
+  // Receiver: a scanned payment question (works with no internet).
+  const [receiptAsk, setReceiptAsk] = useState("");
+  const [scanReceipt, setScanReceipt] = useState(false);
+  useEffect(() => {
+    const ask = (e) => setReceiptAsk(e.detail);
+    const scan = () => setScanReceipt(true);
+    window.addEventListener("datachat:receipt-ask", ask);
+    window.addEventListener("datachat:scan-receipt", scan);
+    return () => {
+      window.removeEventListener("datachat:receipt-ask", ask);
+      window.removeEventListener("datachat:scan-receipt", scan);
+    };
+  }, []);
   if (!user) return <Auth db={db} save={save} login={login} />;
   const activeUser = db.users.find((x) => x.id === user.id) || user;
   const props = { db, save, user: activeUser, setToast, messaging, unreadCounts };
@@ -1028,6 +1047,19 @@ function App() {
           close={() => {
             localStorage.setItem(`dc-onboarded-${user.id}`, "true");
             setOnboarding(false);
+          }}
+        />
+      )}
+      {receiptAsk && <ReceiptAskModal code={receiptAsk} user={activeUser} setToast={setToast} close={() => setReceiptAsk("")} />}
+      {scanReceipt && (
+        <QrScanner
+          title="Confirm a payment"
+          hint="Scan the confirmation code on the sender's phone."
+          close={() => setScanReceipt(false)}
+          onResult={(text) => {
+            setScanReceipt(false);
+            if (/^DCR1:/i.test(text.trim())) setReceiptAsk(text.trim());
+            else setToast(/^DCR2:/i.test(text.trim()) ? "That's an answer code. The sender scans it from their transaction." : "That isn't a DataChat payment confirmation code.");
           }}
         />
       )}
@@ -1881,6 +1913,8 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
   const [refresh, setRefresh] = useState(0);
   const marketOptions = {
     UAE: { currency: "AED", label: "Dubai / UAE" },
+    Ethiopia: { currency: "ETB", label: "Ethiopia" },
+    Eritrea: { currency: "ERN", label: "Eritrea" },
     USA: { currency: "USD", label: "United States" },
     UK: { currency: "GBP", label: "United Kingdom" },
     Europe: { currency: "EUR", label: "Europe" },
@@ -1954,6 +1988,8 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
       base,
       [
         "USD",
+        "ETB",
+        "ERN",
         "EUR",
         "GBP",
         "CAD",
@@ -2109,11 +2145,11 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
             <i />
             {loading ? "Updating" : "Latest"}
           </span>
-          <select value={base} onChange={(e) => setBase(e.target.value)} aria-label="Base currency">
+          <Select value={base} onChange={(e) => setBase(e.target.value)} aria-label="Base currency">
             <option>USD</option>
             <option>EUR</option>
             <option>GBP</option>
-          </select>
+          </Select>
         </div>
       </div>
       <section className="asset-market panel">
@@ -2128,13 +2164,13 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
           </div>
           <label>
             Market / country
-            <select value={market} onChange={(e) => setMarket(e.target.value)}>
+            <Select value={market} onChange={(e) => setMarket(e.target.value)}>
               {Object.entries(marketOptions).map(([key, x]) => (
                 <option key={key} value={key}>
                   {x.label} · {x.currency}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         </div>
         {assets.error && (
@@ -2413,27 +2449,27 @@ function RateOfferModal({ user, save, close, setToast, onPosted }) {
         </label>
         <label>
           Offer type
-          <select name="side">
+          <Select name="side">
             <option>Sell</option>
             <option>Buy</option>
             <option>Exchange</option>
-          </select>
+          </Select>
         </label>
         <label>
           From currency
-          <select name="fromCurrency">
+          <Select name="fromCurrency">
             {currencies.map((x) => (
               <option key={x}>{x}</option>
             ))}
-          </select>
+          </Select>
         </label>
         <label>
           To currency
-          <select name="toCurrency" defaultValue="ETB">
+          <Select name="toCurrency" defaultValue="ETB">
             {currencies.map((x) => (
               <option key={x}>{x}</option>
             ))}
-          </select>
+          </Select>
         </label>
         <label>
           Rate
@@ -2456,7 +2492,7 @@ function RateOfferModal({ user, save, close, setToast, onPosted }) {
         </label>
         <label>
           Financial instrument
-          <select name="instrument">
+          <Select name="instrument">
             <option>Bank transfer</option>
             <option>Cash pickup</option>
             <option>Mobile money</option>
@@ -2464,7 +2500,7 @@ function RateOfferModal({ user, save, close, setToast, onPosted }) {
             <option>Digital wallet</option>
             <option>Stablecoin settlement</option>
             <option>Other</option>
-          </select>
+          </Select>
         </label>
         <label className="full">
           Terms and notes
@@ -2540,11 +2576,11 @@ function Portal({ db, save, user, setToast, setPage }) {
                 <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, phone or city" aria-label="Search contacts" />
               </div>
               {countries.length > 2 && (
-                <select value={country} onChange={(e) => setCountry(e.target.value)} aria-label="Filter contacts by country">
+                <Select value={country} onChange={(e) => setCountry(e.target.value)} aria-label="Filter contacts by country">
                   {countries.map((x) => (
                     <option key={x}>{x}</option>
                   ))}
-                </select>
+                </Select>
               )}
             </div>
           )}
@@ -2591,6 +2627,14 @@ function CloudCommunityManager({ user, setToast }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
+  const [chatId, setChatId] = useState(() => new URLSearchParams(window.location.search).get("group") || "");
+  // A tapped group notification opens that group's chat.
+  useEffect(() => {
+    const open = (e) => setChatId(e.detail);
+    window.addEventListener("datachat:open-group", open);
+    return () => window.removeEventListener("datachat:open-group", open);
+  }, []);
+  const chatGroup = chatId && groups?.find((g) => g.id === chatId && g.myRole);
   const load = () =>
     listCommunities()
       .then((list) => {
@@ -2629,7 +2673,8 @@ function CloudCommunityManager({ user, setToast }) {
     walk(null);
     return out;
   })();
-  const eligibleParents = list.filter((g) => g.allowSubgroups && g.level < 4);
+  // You can start a group only beneath a community you belong to.
+  const eligibleParents = list.filter((g) => g.allowSubgroups && g.level < 4 && g.myRole);
   const createGroup = (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget));
@@ -2699,6 +2744,12 @@ function CloudCommunityManager({ user, setToast }) {
                 </div>
               </div>
               <div className="community-actions">
+                {member && (
+                  <button className="primary" onClick={() => setChatId(group.id)}>
+                    <Icon name="MessageCircle" />
+                    Open chat
+                  </button>
+                )}
                 {group.myRole === "owner" && <span className="badge completed" style={{ textTransform: "none" }}>You run this group</span>}
                 {group.myRole === "member" && (
                   <button className="secondary" disabled={busy === group.id} onClick={() => act(group.id, () => leaveCommunity(group.id), `You left ${group.name}`)}>
@@ -2759,7 +2810,7 @@ function CloudCommunityManager({ user, setToast }) {
           <form className="form" onSubmit={createGroup}>
             <label>
               Inside which community?
-              <select name="parentId" required defaultValue="">
+              <Select name="parentId" required defaultValue="">
                 <option value="" disabled>
                   Choose a community…
                 </option>
@@ -2768,7 +2819,7 @@ function CloudCommunityManager({ user, setToast }) {
                     {"—".repeat(x.level || 0)} {x.name} · {x.location}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>
               Group name
@@ -2796,6 +2847,7 @@ function CloudCommunityManager({ user, setToast }) {
           </form>
         </Modal>
       )}
+      {chatGroup && <GroupChat group={chatGroup} user={user} setToast={setToast} close={() => (setChatId(""), load())} />}
     </section>
   );
 }
@@ -2979,7 +3031,7 @@ function CommunityManager({ db, save, user, setToast }) {
           <form className="form" onSubmit={createGroup}>
             <label>
               Parent community
-              <select name="parentId" required defaultValue="">
+              <Select name="parentId" required defaultValue="">
                 <option value="" disabled>
                   Choose approved community…
                 </option>
@@ -2988,7 +3040,7 @@ function CommunityManager({ db, save, user, setToast }) {
                     {"—".repeat(x.level || 0)} {x.name} · {x.location}
                   </option>
                 ))}
-              </select>
+              </Select>
               <small>Your group inherits its place in this hierarchy.</small>
             </label>
             <label>
@@ -3572,7 +3624,7 @@ function ReportUser({ contact, messages, user, save, setToast, close }) {
           </div>
           <label>
             Why are you reporting this member?
-            <select name="reason" required defaultValue="">
+            <Select name="reason" required defaultValue="">
               <option value="" disabled>
                 Select a reason
               </option>
@@ -3582,7 +3634,7 @@ function ReportUser({ contact, messages, user, save, setToast, close }) {
               <option>Suspicious transaction request</option>
               <option>Spam</option>
               <option>Other safety concern</option>
-            </select>
+            </Select>
           </label>
           <label>
             Tell us what happened
@@ -3817,6 +3869,11 @@ function ContactModal({ user, db, save, close, setToast, initialCode = "", onAdd
 
   const handleScanText = (text) => {
     const parsed = parseContactScan(text);
+    if (parsed.kind === "receipt-ask") {
+      close();
+      window.dispatchEvent(new CustomEvent("datachat:receipt-ask", { detail: parsed.value }));
+      return;
+    }
     if (parsed.kind === "seal") {
       close();
       requestOpenSeal(parsed.value);
@@ -3987,11 +4044,11 @@ function ContactModal({ user, db, save, close, setToast, initialCode = "", onAdd
       </label>
       <label>
         Country
-        <select name="country">
+        <Select name="country">
           {countries.map((x) => (
             <option key={x}>{x}</option>
           ))}
-        </select>
+        </Select>
       </label>
     </>
   );
@@ -4120,14 +4177,14 @@ function Records({ db, save, user, setToast, messaging }) {
     if (confirm("Delete this transaction?"))
       save((d) => ({ ...d, records: d.records.filter((r) => r.id !== id) }));
   };
-  const exportCsv = () => {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(
-      new Blob([recordsToCsv(all)], { type: "text/csv;charset=utf-8" }),
-    );
-    a.download = `datachat-${today()}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 0);
+  const exportCsv = async () => {
+    if (!all.length) return setToast("No transactions to export yet");
+    try {
+      const done = await saveFile(`datachat-${today()}.csv`, recordsToCsv(all), "text/csv;charset=utf-8");
+      if (done === "downloaded") setToast(`Exported ${all.length} transaction${all.length === 1 ? "" : "s"}`);
+    } catch (error) {
+      setToast(`Export failed: ${error.message}`);
+    }
   };
   const importCsv = (e) => {
     const file = e.target.files[0];
@@ -4172,6 +4229,10 @@ function Records({ db, save, user, setToast, messaging }) {
             <button className="secondary" onClick={exportCsv}>
               <Icon name="Download" />
               Export
+            </button>
+            <button className="secondary" onClick={() => window.dispatchEvent(new CustomEvent("datachat:scan-receipt"))}>
+              <Icon name="ScanLine" />
+              Confirm a payment
             </button>
             {cloudConfigured && (
               <button className="secondary" onClick={() => setOpeningSeal(true)}>
@@ -4708,6 +4769,7 @@ function ShareRecordModal({ record, db, save, user, close, setToast, messaging }
               setToast={setToast}
             />
           )}
+          <InPersonReceiptSection record={db.records.find((r) => r.id === record.id) || record} user={user} save={save} setToast={setToast} />
           <div className="premium-note">
             <Icon name="ShieldCheck" />
             <div>
@@ -4722,7 +4784,7 @@ function ShareRecordModal({ record, db, save, user, close, setToast, messaging }
             <textarea readOnly value={text} />
           </label>
           <div className="contact-send">
-            <select
+            <Select
               aria-label="Choose contact"
               value={contactId}
               onChange={(e) => setContactId(e.target.value)}
@@ -4735,7 +4797,7 @@ function ShareRecordModal({ record, db, save, user, close, setToast, messaging }
                     {x.name} · {x.phone}
                   </option>
                 ))}
-            </select>
+            </Select>
             <button
               className="primary"
               onClick={sendToContact}
@@ -4823,11 +4885,11 @@ function RecordModal({ record, user, save, close, setToast }) {
         </label>
         <label>
           From country
-          <select name="from" defaultValue={record.from}>
+          <Select name="from" defaultValue={record.from}>
             {countries.map((x) => (
               <option key={x}>{x}</option>
             ))}
-          </select>
+          </Select>
         </label>
         <label>
           Receiver name
@@ -4843,11 +4905,11 @@ function RecordModal({ record, user, save, close, setToast }) {
         </label>
         <label>
           To country
-          <select name="to" defaultValue={record.to}>
+          <Select name="to" defaultValue={record.to}>
             {countries.map((x) => (
               <option key={x}>{x}</option>
             ))}
-          </select>
+          </Select>
         </label>
         <label>
           Amount
@@ -4862,11 +4924,11 @@ function RecordModal({ record, user, save, close, setToast }) {
         </label>
         <label>
           Currency
-          <select name="currency" defaultValue={record.currency || "USD"}>
+          <Select name="currency" defaultValue={record.currency || "USD"}>
             {currencies.map((x) => (
               <option key={x}>{x}</option>
             ))}
-          </select>
+          </Select>
         </label>
         <label>
           Exchange rate
@@ -4884,7 +4946,7 @@ function RecordModal({ record, user, save, close, setToast }) {
         </label>
         <label>
           Category
-          <select name="category" defaultValue={record.category}>
+          <Select name="category" defaultValue={record.category}>
             {[
               "Remittance",
               "Invoice",
@@ -4897,7 +4959,7 @@ function RecordModal({ record, user, save, close, setToast }) {
             ].map((x) => (
               <option key={x}>{x}</option>
             ))}
-          </select>
+          </Select>
         </label>
         <label>
           Transaction date
@@ -4909,15 +4971,15 @@ function RecordModal({ record, user, save, close, setToast }) {
         </label>
         <label>
           Status
-          <select name="status" defaultValue={record.status || "Draft"}>
+          <Select name="status" defaultValue={record.status || "Draft"}>
             {["Draft", "Pending", "Completed", "Cancelled"].map((x) => (
               <option key={x}>{x}</option>
             ))}
-          </select>
+          </Select>
         </label>
         <label>
           Tag
-          <select name="tag" defaultValue={record.tag || ""}>
+          <Select name="tag" defaultValue={record.tag || ""}>
             {[
               "",
               "Verified",
@@ -4929,7 +4991,7 @@ function RecordModal({ record, user, save, close, setToast }) {
             ].map((x) => (
               <option key={x || "none"}>{x}</option>
             ))}
-          </select>
+          </Select>
         </label>
         <label>
           Security key
@@ -4990,11 +5052,7 @@ function HandoffModal({ record, close, confirm, setToast }) {
       `Claim code: ${claimCode}`,
       "Only present this code to the authorized sender or cash agent.",
     ].join("\n");
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-    a.download = `${record.id}-${receiverId}-handoff.txt`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    saveFile(`${record.id}-${receiverId}-handoff.txt`, text).catch((error) => setToast(error.message));
   };
   const scanFile = async (file) => {
     if (!file) return;
@@ -5405,7 +5463,7 @@ function AdminConsole({ db, save, user, setToast }) {
               </div>
               <label>
                 Plan
-                <select
+                <Select
                   value={account.plan || "Free"}
                   onChange={(e) =>
                     updateUser(account.id, { plan: e.target.value })
@@ -5413,11 +5471,11 @@ function AdminConsole({ db, save, user, setToast }) {
                 >
                   <option>Free</option>
                   <option>Pro</option>
-                </select>
+                </Select>
               </label>
               <label>
                 Status
-                <select
+                <Select
                   value={account.status || "active"}
                   onChange={(e) =>
                     updateUser(account.id, { status: e.target.value })
@@ -5426,7 +5484,7 @@ function AdminConsole({ db, save, user, setToast }) {
                   <option value="active">Active</option>
                   <option value="pending">Pending</option>
                   <option value="suspended">Suspended</option>
-                </select>
+                </Select>
               </label>
             </article>
           ))}
@@ -5524,18 +5582,18 @@ function AccessCodeModal({ save, close, setToast }) {
         </div>
         <label>
           Access plan
-          <select name="plan">
+          <Select name="plan">
             <option>Free</option>
             <option>Pro</option>
-          </select>
+          </Select>
         </label>
         <label>
           Payment method
-          <select name="paymentMethod">
+          <Select name="paymentMethod">
             <option>Cash</option>
             <option>Online payment</option>
             <option>Complimentary invitation</option>
-          </select>
+          </Select>
         </label>
         <label>
           Amount or receipt reference
@@ -5588,13 +5646,7 @@ function BackupPanel({ db, save, user, setToast }) {
           text: "Store this encrypted backup safely.",
           files: [file],
         });
-      else {
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(file);
-        a.download = file.name;
-        a.click();
-        URL.revokeObjectURL(a.href);
-      }
+      else await saveFile(file.name, file);
       setToast(share ? "Backup ready to share" : "Encrypted backup downloaded");
     } catch {
       setToast("Backup could not be created");
