@@ -1326,3 +1326,22 @@ header h2 {
 .qr-scanner-error {
   color: var(--red);
 }
+
+/* ---- Menu highlight: a rectangle with curved corners, not a circle ---- */
+.nav-pill,
+aside nav button {
+  border-radius: 12px;
+}
+@media (max-width: 780px) {
+  .mobile-pill {
+    top: 6px;
+    height: 52px;
+  }
+  .mobile-pill::before {
+    inset: 0 5%;
+    border-radius: 14px;
+  }
+  .mobile-nav button {
+    border-radius: 14px;
+  }
+}
