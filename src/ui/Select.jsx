@@ -12,6 +12,9 @@ import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search } from "lucide-react";
 
 const SEARCH_FROM = 9; // show a search box for this many options or more
+// Only computers jump straight into the search box; on a phone that would
+// pop the keyboard up over the list. Tap the search box to type.
+const FINE_POINTER = () => typeof window !== "undefined" && window.matchMedia?.("(hover: hover) and (pointer: fine)").matches;
 
 export function Select({ className = "", style, children, disabled, "aria-label": ariaLabel, ...props }) {
   const nativeRef = useRef(null);
@@ -32,6 +35,8 @@ export function Select({ className = "", style, children, disabled, "aria-label"
 
   const openList = () => {
     if (disabled) return;
+    // Close the phone keyboard if a text field had it open.
+    if (document.activeElement && document.activeElement !== triggerRef.current) document.activeElement.blur?.();
     const el = nativeRef.current;
     setOptions(
       [...el.options].map((o, i) => ({ i, value: o.value, text: o.textContent, disabled: o.disabled, selected: i === el.selectedIndex })),
@@ -117,7 +122,7 @@ export function Select({ className = "", style, children, disabled, "aria-label"
               {options.length >= SEARCH_FROM && (
                 <label className="ui-select-search">
                   <Search size={15} aria-hidden="true" />
-                  <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search options" />
+                  <input autoFocus={FINE_POINTER()} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search options" />
                 </label>
               )}
               <div className="ui-select-options">

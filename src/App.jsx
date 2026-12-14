@@ -1,7 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Select } from "./ui/Select";
+import { PhoneInput } from "./ui/PhoneInput";
 import { saveFile } from "./lib/saveFile";
+import { Share as NativeShare } from "@capacitor/share";
+import { Capacitor } from "@capacitor/core";
 import { GroupChat } from "./GroupChat";
+import { CreditPanel, DeliverFromCreditModal } from "./Credit";
 import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import {
@@ -1336,7 +1340,7 @@ function Auth({ db, save, login }) {
               </label>
               <label>
                 Phone number
-                <input name="phone" type="tel" required autoComplete="tel" placeholder="+971 50 123 4567" />
+                <PhoneInput name="phone" required />
               </label>
               <label>
                 Username
@@ -2052,7 +2056,7 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
       save((d) => ({
         ...d,
         contacts: existing
-          ? d.contacts
+          ? d.contacts.map((x) => (x.id === existing.id ? { ...x, deletedAt: null } : x))
           : [
               ...d.contacts,
               {
@@ -2091,7 +2095,7 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
     const orderText = `Rate order inquiry: ${offer.side} ${offer.fromCurrency}/${offer.toCurrency} at ${offer.rate}. Instrument: ${offer.instrument}. Please confirm availability, fees, and final amount.`;
     save((d) => ({
       ...d,
-      contacts: contact ? d.contacts : [...d.contacts, newContact],
+      contacts: contact ? d.contacts.map((x) => (x.id === contact.id ? { ...x, deletedAt: null } : x)) : [...d.contacts, newContact],
       messages: [
         ...d.messages,
         {
@@ -2531,11 +2535,21 @@ function RateOfferModal({ user, save, close, setToast, onPosted }) {
     </Modal>
   );
 }
+/** Community > Credit: loads the groups so owners (and admins) see their members' credit. */
+function CreditTab({ user, setToast }) {
+  const [groups, setGroups] = useState(null);
+  useEffect(() => {
+    listCommunities()
+      .then((list) => setGroups(list.map((g) => ({ ...g, canManage: g.canManage || (user.role === "admin" && g.adminRun) }))))
+      .catch((e) => (setToast(e.message), setGroups([])));
+  }, []);
+  return <CreditPanel groups={groups} setToast={setToast} currencies={priorityCurrencies} />;
+}
 function Portal({ db, save, user, setToast, setPage }) {
   const [tab, setTab] = useState("groups");
   const [search, setSearch] = useState("");
   const [country, setCountry] = useState("All");
-  const contacts = db.contacts.filter((x) => x.owner === user.id);
+  const contacts = db.contacts.filter((x) => x.owner === user.id && !x.deletedAt);
   const openPerson = (person) => {
     setPage("home");
     setTimeout(() => window.dispatchEvent(new CustomEvent(OPEN_CHAT_EVENT, { detail: person.id })), 0);
@@ -2560,7 +2574,14 @@ function Portal({ db, save, user, setToast, setPage }) {
           Contacts
           {contacts.length > 0 && <em>{contacts.length}</em>}
         </button>
+        {cloudConfigured && (
+          <button type="button" role="tab" aria-selected={tab === "credit"} className={tab === "credit" ? "active" : ""} onClick={() => setTab("credit")}>
+            <Icon name="Wallet" size={16} />
+            Credit
+          </button>
+        )}
       </div>
+      {tab === "credit" && <CreditTab user={user} setToast={setToast} />}
       {tab === "groups" &&
         (cloudConfigured ? (
           <CloudCommunityManager user={user} setToast={setToast} />
@@ -3127,7 +3148,7 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
   const last = lastMessageByContact(db.messages, user.id);
   // Most recent conversation first, like other chat apps.
   const contacts = db.contacts
-    .filter((x) => x.owner === user.id)
+    .filter((x) => x.owner === user.id && !x.deletedAt)
     .map((x, index) => ({ x, index }))
     .sort((a, b) => (last[b.x.id]?.order ?? -1) - (last[a.x.id]?.order ?? -1) || a.index - b.index)
     .map(({ x }) => x);
@@ -3140,6 +3161,7 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
     [add, setAdd] = useState(() => Boolean(pendingAdd)),
     [alertsOpen, setAlertsOpen] = useState(false),
     [report, setReport] = useState(null),
+    [deleting, setDeleting] = useState(null),
     [attachments, setAttachments] = useState(false);
   const messagesRef = useRef(null);
   const recorderRef = useRef(null);
@@ -3389,6 +3411,9 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
               >
                 <Icon name="ShieldAlert" />
               </button>
+              <button className="icon-btn" title="Delete contact" aria-label={`Delete ${c.name}`} onClick={() => setDeleting(c)}>
+                <Icon name="Trash2" />
+              </button>
             </div>
             <div className="messages" ref={messagesRef}>
               {msgs.map((m) =>
@@ -3512,7 +3537,7 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
       )}
       {alertsOpen && (
         <NotificationsPanel
-          contacts={db.contacts.filter((x) => x.owner === user.id)}
+          contacts={db.contacts.filter((x) => x.owner === user.id && !x.deletedAt)}
           unreadCounts={unreadCounts}
           last={last}
           notifications={(db.notifications || []).filter((n) => n.owner === user.id)}
@@ -3522,6 +3547,45 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
           }}
           close={() => setAlertsOpen(false)}
         />
+      )}
+      {deleting && (
+        <Modal title="Delete contact?" close={() => setDeleting(null)}>
+          <div className="delete-contact">
+            <UserAvatar person={deleting} large />
+            <b>{deleting.name}</b>
+            <p>
+              {deleting.name} and your conversation are removed from your DataChat on all your devices. Your transaction
+              records are kept.
+            </p>
+            <p className="muted">
+              {deleting.remoteUserId
+                ? "If they message you again, they'll come back to your list. To stop that, use Report or block instead."
+                : "You can add them again any time."}
+            </p>
+            <div className="modal-actions">
+              <button className="secondary" onClick={() => setDeleting(null)}>
+                Cancel
+              </button>
+              <button
+                className="primary danger-fill"
+                onClick={() => {
+                  const gone = deleting;
+                  save((d) => ({
+                    ...d,
+                    contacts: d.contacts.map((x) => (x.id === gone.id ? { ...x, deletedAt: Date.now() } : x)),
+                    messages: d.messages.filter((m) => !(m.owner === user.id && m.contact === gone.id)),
+                  }));
+                  setSelected(null);
+                  setDeleting(null);
+                  setToast(`${gone.name} deleted`);
+                }}
+              >
+                <Icon name="Trash2" />
+                Delete
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
       {report && (
         <ReportUser
@@ -4040,7 +4104,7 @@ function ContactModal({ user, db, save, close, setToast, initialCode = "", onAdd
       </label>
       <label>
         Phone number
-        <input name="phone" required={!cloudConfigured} type="tel" />
+        <PhoneInput name="phone" required={!cloudConfigured} countryField="country" />
       </label>
       <label>
         Country
@@ -4146,6 +4210,7 @@ function Records({ db, save, user, setToast, messaging }) {
     [review, setReview] = useState(false),
     [handoff, setHandoff] = useState(null),
     [sharing, setSharing] = useState(null),
+    [delivering, setDelivering] = useState(null),
     [openingSeal, setOpeningSeal] = useState(false);
   const rows = all.filter(
     (r) =>
@@ -4317,6 +4382,7 @@ function Records({ db, save, user, setToast, messaging }) {
                     update={update}
                     handoff={() => setHandoff(r)}
                     share={() => setSharing(r)}
+                    deliver={cloudConfigured ? () => setDelivering(r) : null}
                   />
                 ))}
               </React.Fragment>
@@ -4361,6 +4427,14 @@ function Records({ db, save, user, setToast, messaging }) {
             setHandoff(null);
           }}
           setToast={setToast}
+        />
+      )}
+      {delivering && (
+        <DeliverFromCreditModal
+          record={db.records.find((x) => x.id === delivering.id) || delivering}
+          save={save}
+          setToast={setToast}
+          close={() => setDelivering(null)}
         />
       )}
       {sharing && (
@@ -4423,7 +4497,7 @@ function Stat({ icon, label, value, note }) {
     </div>
   );
 }
-function RecordRow({ r, edit, del, update, handoff, share }) {
+function RecordRow({ r, edit, del, update, handoff, share, deliver }) {
   return (
     <tr>
       <td>
@@ -4448,6 +4522,7 @@ function RecordRow({ r, edit, del, update, handoff, share }) {
       <td>
         <span className={"badge " + r.status.toLowerCase()}>{r.status}</span>
         <small>{r.tag}</small>
+        {r.creditLineId && <small className="credit-chip">Paid from {r.creditCommunity || "credit"}</small>}
       </td>
       <td>
         <button
@@ -4471,6 +4546,11 @@ function RecordRow({ r, edit, del, update, handoff, share }) {
           <button title="Share record" onClick={share}>
             <Icon name="Share2" />
           </button>
+          {deliver && (
+            <button title={r.creditLineId ? "Delivered from credit" : "Deliver from credit"} aria-label="Deliver from credit" className={r.creditLineId ? "on" : ""} onClick={deliver}>
+              <Icon name="Wallet" />
+            </button>
+          )}
           {r.tag === "Pending review" && (
             <button
               title="Approve"
@@ -4654,6 +4734,8 @@ function TransactionChatCard({ message, db, save, user, setToast }) {
 function ShareRecordModal({ record, db, save, user, close, setToast, messaging }) {
   const [qr, setQr] = useState("");
   const [contactId, setContactId] = useState("");
+  // Safe options first; the full-detail QR and text sit behind "Plain".
+  const [tab, setTab] = useState(cloudConfigured ? "confirm" : "plain");
   const data = transactionPayload(record);
   const text = transactionText(data);
   useEffect(() => {
@@ -4664,6 +4746,15 @@ function ShareRecordModal({ record, db, save, user, close, setToast, messaging }
     }).then(setQr);
   }, [record.id]);
   const share = async () => {
+    // The Android app has no navigator.share: use its share sheet instead.
+    if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("Share")) {
+      try {
+        await NativeShare.share({ title: `DataChat ${record.id}`, text, dialogTitle: "Share transaction" });
+      } catch (e) {
+        if (!/cancel/i.test(String(e?.message || e))) setToast("Sharing failed; use Copy or Save instead");
+      }
+      return;
+    }
     try {
       const qrBlob = qr ? await (await fetch(qr)).blob() : null;
       const qrFile = qrBlob
@@ -4739,98 +4830,112 @@ function ShareRecordModal({ record, db, save, user, close, setToast, messaging }
     setToast(`${record.id} sent to ${contact.name}`);
     close();
   };
+  const contacts = db.contacts.filter((x) => x.owner === user.id && !x.blocked && !x.deletedAt);
+  const live = db.records.find((r) => r.id === record.id) || record;
   return (
-    <Modal title="Share transaction record" close={close} wide>
-      <div className="record-share">
-        <div className="qr share-card">
-          {qr && <img src={qr} alt={`QR code for ${record.id}`} />}
-          <div className="share-summary">
+    <Modal title="Share transaction" close={close} wide>
+      <div className="share-v2">
+        <div className="share-head">
+          <div>
             <b>{record.id}</b>
-            <span>{record.receiver}</span>
-            <small>
-              {record.amount} {record.currency} · {record.status}
-            </small>
+            <span>
+              {money(record.amount, record.currency)} · to {record.receiver || "receiver"}
+            </span>
           </div>
+          <span className={`badge ${String(live.status || "").toLowerCase()}`}>{live.tag === "Received" ? "Received" : live.status}</span>
         </div>
-        <div className="share-copy">
-          {cloudConfigured && (
-            <LockedShareSection
-              reference={record.id}
-              details={{ ...data, claimCode: buildClaimCode(record) }}
-              contacts={db.contacts.filter((x) => x.owner === user.id && !x.blocked)}
-              onSendInChat={sendLocked}
-              setToast={setToast}
-            />
-          )}
-          {cloudConfigured && (
-            <ReceiptRequestSection
-              record={record}
-              contacts={db.contacts.filter((x) => x.owner === user.id && !x.blocked)}
-              setToast={setToast}
-            />
-          )}
-          <InPersonReceiptSection record={db.records.find((r) => r.id === record.id) || record} user={user} save={save} setToast={setToast} />
-          <div className="premium-note">
-            <Icon name="ShieldCheck" />
-            <div>
-              <b>Plain QR and text</b>
-              <small>
-                Anyone who sees the QR or text below can read every detail, including the security key. Use a locked QR for sensitive transfers.
-              </small>
-            </div>
+        <div className="seg-tabs share-tabs" role="tablist" aria-label="How to share">
+          {[
+            ["confirm", "CheckCircle2", "Confirm"],
+            ["lock", "LockKeyhole", "Lock"],
+            ["plain", "Share2", "Plain"],
+          ].map(([key, icon, label]) => (
+            <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "active" : ""} onClick={() => setTab(key)}>
+              <Icon name={icon} size={15} />
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === "confirm" && (
+          <div className="share-pane">
+            <p className="share-lead">Get the receiver's confirmation that the money arrived. They see only the reference and amount.</p>
+            {cloudConfigured && <ReceiptRequestSection record={record} contacts={contacts} setToast={setToast} />}
+            <InPersonReceiptSection record={live} user={user} save={save} setToast={setToast} />
           </div>
-          <label className="share-text">
-            Transaction text
-            <textarea readOnly value={text} />
-          </label>
-          <div className="contact-send">
-            <Select
-              aria-label="Choose contact"
-              value={contactId}
-              onChange={(e) => setContactId(e.target.value)}
-            >
-              <option value="">Choose a contact…</option>
-              {db.contacts
-                .filter((x) => x.owner === user.id && !x.blocked)
-                .map((x) => (
+        )}
+
+        {tab === "lock" && (
+          <div className="share-pane">
+            <p className="share-lead">Send the pickup details so only the receiver can open them, with their own fingerprint.</p>
+            {cloudConfigured ? (
+              <LockedShareSection
+                reference={record.id}
+                details={{ ...data, claimCode: buildClaimCode(record) }}
+                contacts={contacts}
+                onSendInChat={sendLocked}
+                setToast={setToast}
+              />
+            ) : (
+              <p className="muted">Locked transfers need a DataChat account.</p>
+            )}
+          </div>
+        )}
+
+        {tab === "plain" && (
+          <div className="share-pane">
+            <div className="premium-note share-warning">
+              <Icon name="TriangleAlert" />
+              <div>
+                <b>Everything is visible</b>
+                <small>Anyone who sees this QR or text can read every detail, including the security key. Use Lock for sensitive transfers.</small>
+              </div>
+            </div>
+            <div className="qr share-card">{qr && <img src={qr} alt={`QR code for ${record.id}`} />}</div>
+            <label className="share-text">
+              Transaction text
+              <textarea readOnly value={text} />
+            </label>
+            <div className="contact-send">
+              <Select aria-label="Send to a contact" value={contactId} onChange={(e) => setContactId(e.target.value)}>
+                <option value="">Choose a contact…</option>
+                {contacts.map((x) => (
                   <option key={x.id} value={x.id}>
-                    {x.name} · {x.phone}
+                    {x.name}
                   </option>
                 ))}
-            </Select>
-            <button
-              className="primary"
-              onClick={sendToContact}
-              disabled={!contactId}
-            >
-              <Icon name="MessageCircle" />
-              Send to contact
-            </button>
+              </Select>
+              <button className="primary" onClick={sendToContact} disabled={!contactId}>
+                <Icon name="MessageCircle" />
+                Send in chat
+              </button>
+            </div>
+            <div className="share-actions">
+              <button className="secondary" onClick={share}>
+                <Icon name="Share2" />
+                Share
+              </button>
+              <button
+                className="secondary"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(text);
+                    setToast("Transaction text copied");
+                  } catch {
+                    setToast("Copy isn't available here. Use Share instead.");
+                  }
+                }}
+              >
+                <Icon name="Copy" />
+                Copy
+              </button>
+              <button className="secondary" onClick={() => downloadText(`${record.id}.txt`, text)}>
+                <Icon name="Download" />
+                Save .txt
+              </button>
+            </div>
           </div>
-          <div className="share-actions">
-            <button className="primary" onClick={share}>
-              <Icon name="Share2" />
-              Share
-            </button>
-            <button
-              className="secondary"
-              onClick={async () => {
-                await navigator.clipboard?.writeText(text);
-                setToast("Transaction text copied");
-              }}
-            >
-              <Icon name="Copy" />
-              Copy text
-            </button>
-            <button
-              className="secondary"
-              onClick={() => downloadText(`${record.id}.txt`, text)}
-            >
-              <Icon name="Download" />
-              Download .txt
-            </button>
-          </div>
-        </div>
+        )}
       </div>
     </Modal>
   );
@@ -4877,11 +4982,7 @@ function RecordModal({ record, user, save, close, setToast }) {
         </label>
         <label>
           Sender phone
-          <input
-            name="senderPhone"
-            required
-            defaultValue={record.senderPhone}
-          />
+          <PhoneInput name="senderPhone" required defaultValue={record.senderPhone} country={record.from} countryField="from" />
         </label>
         <label>
           From country
@@ -4897,11 +4998,7 @@ function RecordModal({ record, user, save, close, setToast }) {
         </label>
         <label>
           Receiver phone
-          <input
-            name="receiverPhone"
-            required
-            defaultValue={record.receiverPhone}
-          />
+          <PhoneInput name="receiverPhone" required defaultValue={record.receiverPhone} country={record.to} countryField="to" />
         </label>
         <label>
           To country

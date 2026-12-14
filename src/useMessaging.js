@@ -188,6 +188,16 @@ export function useMessaging({ authUser, db, setDb, save, setToast }) {
     (row, options = {}) => {
       if (!row || !me || row.sender_id === me) return;
       const contact = dbRef.current.contacts.find((c) => c.remoteUserId === row.sender_id);
+      if (contact?.deletedAt) {
+        // A deleted contact: their old messages stay gone. If they write
+        // again after you deleted them, they come back, like other chat apps.
+        const sentAt = row.created_ms ?? Date.parse(row.created_at);
+        if (!(sentAt > contact.deletedAt)) return;
+        const revived = { ...contact, deletedAt: null };
+        saveRef.current((d) => ({ ...d, contacts: d.contacts.map((c) => (c.id === contact.id ? revived : c)) }));
+        dbRef.current = { ...dbRef.current, contacts: dbRef.current.contacts.map((c) => (c.id === contact.id ? revived : c)) };
+        return addIncoming(row, revived, options);
+      }
       if (contact) return addIncoming(row, contact, options);
       const waiting = strangersRef.current.get(row.sender_id);
       if (waiting) return void waiting.push({ row, ...options });

@@ -54,6 +54,7 @@ import {
 import { cancelReceipt, createReceipt, listReceipts, respondReceipt } from "./receipts.js";
 import { recordOfflineReceipt, registerDeviceKey } from "./receiptOffline.js";
 import { listGroupMembers, listGroupMessages, sendGroupMessage } from "./communityChat.js";
+import { communityCredit, deliverFromCredit, grantCredit, myCredit, recordRepayment, reverseDelivery } from "./credit.js";
 import { createReport, listMyReports } from "./safety.js";
 import {
   createSeal,
@@ -218,6 +219,12 @@ async function memberRoutes(request, env, url, user) {
     return json(request, env, { messages: await listGroupMessages(env, user, { id: url.searchParams.get("id"), since: url.searchParams.get("since") }) });
   if (pathname === "/api/communities/messages" && m === "POST") return json(request, env, { message: await sendGroupMessage(env, user, await readJson(request)) });
   if (pathname === "/api/communities/members" && m === "GET") return json(request, env, { members: await listGroupMembers(env, user, { id: url.searchParams.get("id") }) });
+  if (pathname === "/api/credit" && m === "GET") return json(request, env, { lines: await myCredit(env, user) });
+  if (pathname === "/api/credit/community" && m === "GET") return json(request, env, await communityCredit(env, user, { id: url.searchParams.get("id") }));
+  if (pathname === "/api/credit/grant" && m === "POST") return json(request, env, await grantCredit(env, user, await readJson(request)));
+  if (pathname === "/api/credit/repayment" && m === "POST") return json(request, env, await recordRepayment(env, user, await readJson(request)));
+  if (pathname === "/api/credit/deliver" && m === "POST") return json(request, env, await deliverFromCredit(env, user, await readJson(request)));
+  if (pathname === "/api/credit/reverse" && m === "POST") return json(request, env, await reverseDelivery(env, user, await readJson(request)));
   if (pathname === "/api/communities/leave" && m === "POST") return json(request, env, await leaveCommunity(env, user, await readJson(request)));
   // Passkeys (fingerprint / face unlock) and sealed transfers.
   if (pathname === "/api/receipts" && m === "POST") return json(request, env, await createReceipt(env, user, await readJson(request)));
@@ -337,7 +344,7 @@ export async function handleApi(request, env, deps = {}) {
       return json(request, env, { url: session.url });
     }
 
-    const known = /^\/api\/(data|profiles?|profile\/photo|messages(\/read)?|pro\/redeem|reports|push\/(config|subscribe|unsubscribe)|rates\/offers(\/withdraw)?|communities(\/(join|decide|leave|messages|members))?|account\/(export|delete)|passkeys(\/register\/(options|verify)|\/remove)?|sealed(\/open(\/options)?)?|receipts(\/(respond|cancel|device-key|offline))?)$/.test(url.pathname);
+    const known = /^\/api\/(data|profiles?|profile\/photo|messages(\/read)?|pro\/redeem|reports|push\/(config|subscribe|unsubscribe)|rates\/offers(\/withdraw)?|communities(\/(join|decide|leave|messages|members))?|account\/(export|delete)|passkeys(\/register\/(options|verify)|\/remove)?|sealed(\/open(\/options)?)?|receipts(\/(respond|cancel|device-key|offline))?|credit(\/(community|grant|repayment|deliver|reverse))?)$/.test(url.pathname);
     if (known) {
       if (!user) return json(request, env, { error: "Sign in to continue." }, 401);
       const response = await memberRoutes(request, env, url, user);
