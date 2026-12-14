@@ -553,3 +553,5 @@ export const grantCredit = (body) => api("/api/credit/grant", { method: "POST", 
 export const recordRepayment = (body) => api("/api/credit/repayment", { method: "POST", body });
 export const deliverFromCredit = (body) => api("/api/credit/deliver", { method: "POST", body });
 export const reverseCreditDelivery = (body) => api("/api/credit/reverse", { method: "POST", body });
+export const getCommunityCreditEntries = (id) => api(`/api/credit/community/entries?id=${encodeURIComponent(id)}`);
+export const listMyCreditEntries = async () => (await api("/api/credit/entries")).entries;

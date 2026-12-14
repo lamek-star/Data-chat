@@ -19,6 +19,8 @@ import { saveFile } from "./lib/saveFile";
 import {
   deliverFromCredit,
   getCommunityCredit,
+  getCommunityCreditEntries,
+  listMyCreditEntries,
   grantCredit,
   listCreditSenders,
   listMyCredit,
@@ -168,6 +170,24 @@ const csvCell = (v) => {
   const s = String(v ?? "");
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
+// A BOM so Excel reads names in Amharic/Tigrinya correctly; CRLF line ends for Excel too.
+const toCsv = (rows) => "\ufeff" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
+const pad = (n) => String(n).padStart(2, "0");
+const stamp = (ms) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+const KIND_LABEL = { grant: "Limit raised", delivery: "Delivered", repayment: "Repaid", reversal: "Delivery undone" };
+const safeName = (s) => String(s).replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "community";
+const today = () => new Date().toISOString().slice(0, 10);
+async function exportFile(name, rows, setToast, done) {
+  try {
+    const r = await saveFile(name, toCsv(rows), "text/csv;charset=utf-8");
+    if (r === "downloaded") setToast(done);
+  } catch (e) {
+    setToast(`Export failed: ${e.message}`);
+  }
+}
 
 /** Per-community report: every member's limit, what they owe and to whom, with totals. */
 export function CreditReport({ groupId, close, setToast }) {
@@ -178,16 +198,46 @@ export function CreditReport({ groupId, close, setToast }) {
       .catch((e) => (setToast(e.message), close()));
   }, [groupId]);
   const rows = (view?.members || []).flatMap((m) => m.lines.map((l) => ({ name: m.name, ...l })));
-  const exportCsv = async () => {
-    const header = ["Member", "Currency", "Limit", "Owed", "Available", "Owed to"];
-    const lines = rows.map((r) => [r.name, r.currency, r.limit, r.owed, r.available, r.owedTo.map((d) => `${d.name} ${d.amount}`).join("; ")]);
-    const totals = (view?.totals || []).map((t) => ["TOTAL", t.currency, t.limit, t.owed, t.available, ""]);
-    const csv = [header, ...lines, ...totals].map((r) => r.map(csvCell).join(",")).join("\n");
+  const [busy, setBusy] = useState("");
+  // Full report: summary per member, totals, then every entry (limits, deliveries, repayments, undos).
+  const exportFull = async () => {
+    setBusy("full");
     try {
-      const done = await saveFile(`${view.community.name.replace(/\W+/g, "-")}-credit-${new Date().toISOString().slice(0, 10)}.csv`, csv, "text/csv;charset=utf-8");
-      if (done === "downloaded") setToast("Credit report exported");
+      const { entries } = await getCommunityCreditEntries(groupId);
+      const out = [
+        [`${view.community.name} credit report`, `exported ${stamp(Date.now())}`],
+        [],
+        ["SUMMARY"],
+        ["Member", "Currency", "Limit", "Owes", "Available", "Owes to"],
+        ...rows.map((r) => [r.name, r.currency, r.limit, r.owed, r.available, r.owedTo.map((d) => `${d.name} ${d.amount}`).join("; ")]),
+        ...(view.totals || []).map((t) => ["TOTAL", t.currency, t.limit, t.owed, t.available, ""]),
+        [],
+        ["ALL ENTRIES"],
+        ["Date", "Type", "Member (sender)", "Delivered by / owed to", "Reference", "Amount", "Currency", "Recorded by", "Status", "Note"],
+        ...entries.map((e) => [stamp(e.date), KIND_LABEL[e.kind] || e.kind, e.sender, e.deliveredBy, e.reference, e.amount, e.currency, e.recordedBy, e.undone ? "Undone" : "", e.note]),
+      ];
+      await exportFile(`${safeName(view.community.name)}-credit-report-${today()}.csv`, out, setToast, `Report exported: ${entries.length} entries`);
     } catch (e) {
-      setToast(`Export failed: ${e.message}`);
+      setToast(e.message);
+    } finally {
+      setBusy("");
+    }
+  };
+  // Every delivered transaction in the community.
+  const exportDeliveries = async () => {
+    setBusy("deliveries");
+    try {
+      const { entries } = await getCommunityCreditEntries(groupId);
+      const deliveries = entries.filter((e) => e.kind === "delivery");
+      const out = [
+        ["Date", "Reference", "Sender (owes)", "Delivered by (owed to)", "Amount", "Currency", "Status", "Note"],
+        ...deliveries.map((e) => [stamp(e.date), e.reference, e.sender, e.deliveredBy, Math.abs(e.amount), e.currency, e.undone ? "Undone" : "Delivered", e.note]),
+      ];
+      await exportFile(`${safeName(view.community.name)}-deliveries-${today()}.csv`, out, setToast, `${deliveries.length} deliveries exported`);
+    } catch (e) {
+      setToast(e.message);
+    } finally {
+      setBusy("");
     }
   };
   return (
@@ -242,12 +292,15 @@ export function CreditReport({ groupId, close, setToast }) {
                   ))}
                 </div>
               )}
-              <div className="modal-actions">
+              <div className="credit-export-actions">
+                <button className="primary" onClick={exportFull} disabled={!rows.length || Boolean(busy)}>
+                  <Download size={16} /> {busy === "full" ? "Preparing…" : "Full report (CSV)"}
+                </button>
+                <button className="secondary" onClick={exportDeliveries} disabled={!rows.length || Boolean(busy)}>
+                  <Download size={16} /> {busy === "deliveries" ? "Preparing…" : "All deliveries (CSV)"}
+                </button>
                 <button className="secondary" onClick={close}>
                   Close
-                </button>
-                <button className="primary" onClick={exportCsv} disabled={!rows.length}>
-                  <Download size={16} /> Export CSV
                 </button>
               </div>
             </>
@@ -304,6 +357,37 @@ export function CreditPanel({ groups, setToast, currencies }) {
           up to the limit their group owner sets.
         </p>
       </div>
+      {mine && (mine.lines.length > 0 || (mine.receivables || []).length > 0) && (
+        <button
+          className="secondary compact credit-my-export"
+          onClick={async () => {
+            try {
+              const entries = await listMyCreditEntries();
+              const out = [
+                ["Date", "Community", "Side", "Type", "Reference", "Sender", "Delivered by / owed to", "Amount", "Currency", "Status", "Note"],
+                ...entries.map((e) => [
+                  stamp(e.date),
+                  e.community,
+                  e.side === "for me" ? "For me (I owe)" : "By me (owed to me)",
+                  KIND_LABEL[e.kind] || e.kind,
+                  e.reference,
+                  e.sender,
+                  e.deliveredBy,
+                  e.amount,
+                  e.currency,
+                  e.undone ? "Undone" : "",
+                  e.note,
+                ]),
+              ];
+              await exportFile(`my-credit-${today()}.csv`, out, setToast, `${entries.length} entries exported`);
+            } catch (e) {
+              setToast(e.message);
+            }
+          }}
+        >
+          <Download size={15} /> Export my credit (CSV)
+        </button>
+      )}
       {error && <div className="error">{error}</div>}
       {!mine && !error && <p className="muted">Loading…</p>}
 

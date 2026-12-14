@@ -144,6 +144,39 @@ describe("community credit: who owes whom", () => {
     expect((await deliver(lineId, "TXN-10001", 100)).status).toBe(409);
   });
 
+  it("exports every entry for the owner, with undone deliveries marked", async () => {
+    const { lineId } = await json(await grant(5000, ana, { note: "Limit" }));
+    await deliver(lineId, "TXN-E1", 1500, dan, { note: "Cash at Bole" });
+    await deliver(lineId, "TXN-E2", 400, ana);
+    await repay(lineId, 500, dan);
+    await as(ana, "/api/credit/reverse", { lineId, reference: "TXN-E2" });
+    const res = await json(await as(ana, `/api/credit/community/entries?id=${group.id}`));
+    expect(res.community.name).toBe("Deira Agents");
+    expect(res.entries.map((e) => [e.kind, e.sender, e.deliveredBy, e.reference, e.amount, e.undone])).toEqual([
+      ["grant", "Ben", "", "", 5000, false],
+      ["delivery", "Ben", "Dan", "TXN-E1", -1500, false],
+      ["delivery", "Ben", "Ana", "TXN-E2", -400, true],
+      ["repayment", "Ben", "Dan", "", 500, false],
+      ["reversal", "Ben", "Ana", "TXN-E2", 400, false],
+    ]);
+    expect(res.entries[1]).toMatchObject({ community: "Deira Agents", currency: "AED", note: "Cash at Bole", recordedBy: "Dan" });
+    // Only the owner (or an admin) exports the whole community.
+    expect((await as(dan, `/api/credit/community/entries?id=${group.id}`)).status).toBe(403);
+    expect((await as(cal, `/api/credit/community/entries?id=${group.id}`)).status).toBe(403);
+    expect((await as(boss, `/api/credit/community/entries?id=${group.id}`)).status).toBe(200);
+  });
+
+  it("each member exports only their own entries: made for them, or by them", async () => {
+    const { lineId } = await json(await grant(5000));
+    await deliver(lineId, "TXN-M1", 1000, dan);
+    await deliver(lineId, "TXN-M2", 300, ana);
+    const benRows = (await json(await as(ben, "/api/credit/entries"))).entries;
+    expect(benRows.map((e) => [e.kind, e.reference, e.side])).toEqual([["grant", "", "for me"], ["delivery", "TXN-M1", "for me"], ["delivery", "TXN-M2", "for me"]]);
+    const danRows = (await json(await as(dan, "/api/credit/entries"))).entries;
+    expect(danRows.map((e) => [e.kind, e.reference, e.sender, e.side])).toEqual([["delivery", "TXN-M1", "Ben", "by me"]]); // not Ana's delivery
+    expect((await json(await as(cal, "/api/credit/entries"))).entries).toEqual([]);
+  });
+
   it("never shows a debt to yourself (deliveries made under the old rules)", async () => {
     const { lineId } = await json(await grant(5000));
     // An old-style entry: Ben spent his own credit, recorded with himself as creditor.

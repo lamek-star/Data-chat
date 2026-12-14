@@ -1859,3 +1859,10 @@ aside nav button {
 .credit-reports {
   margin-bottom: 14px;
 }
+.credit-export-actions {
+  display: grid;
+  gap: 8px;
+}
+.credit-my-export {
+  justify-self: start;
+}

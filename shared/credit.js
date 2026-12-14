@@ -295,3 +295,52 @@ export async function reverseDelivery(env, user, body = {}, now = Date.now()) {
   }
   return { lineId: line.id, available: (await availableOf(env, line.id)) / 100 };
 }
+
+// ------------------------------------------------------------ exports --
+
+const ENTRY_EXPORT = `SELECT e.id, e.kind, e.amount_minor, e.reference, e.note, e.created_at, e.creditor_id, e.line_id,
+    l.currency, l.member_id, c.name AS community_name, m.display_name AS member_name,
+    u.display_name AS by_name, k.display_name AS creditor_name
+  FROM credit_entries e
+  JOIN credit_lines l ON l.id = e.line_id
+  JOIN communities c ON c.id = l.community_id
+  JOIN users m ON m.id = l.member_id
+  LEFT JOIN users u ON u.id = e.created_by
+  LEFT JOIN users k ON k.id = e.creditor_id`;
+
+/** Every entry as a plain row, oldest first; deliveries later undone are marked. */
+function exportRows(results) {
+  const undone = new Set(results.filter((r) => r.kind === "reversal").map((r) => `${r.line_id}|${r.reference}`));
+  return results.map((r) => ({
+    date: r.created_at,
+    community: r.community_name,
+    currency: r.currency,
+    kind: r.kind,
+    sender: r.member_name || "Member",
+    senderId: r.member_id,
+    deliveredBy: r.kind === "grant" ? "" : r.creditor_name || "",
+    creditorId: r.creditor_id || null,
+    recordedBy: r.by_name || "",
+    reference: r.reference || "",
+    amount: r.amount_minor / 100,
+    note: r.note || "",
+    undone: r.kind === "delivery" && undone.has(`${r.line_id}|${r.reference}`),
+  }));
+}
+
+/** Owner (or admin): every credit entry in the community, for the full report and the deliveries list. */
+export async function communityCreditEntries(env, user, { id } = {}) {
+  const c = await community(env, id);
+  if (!canManage(user, c.owner_id)) throw new ApiError(403, "Only the group's owner can export its credit.");
+  const { results } = await env.DB.prepare(`${ENTRY_EXPORT} WHERE l.community_id = ? ORDER BY e.created_at ASC, e.rowid ASC LIMIT 20000`).bind(c.id).all();
+  return { community: { id: c.id, name: c.name }, entries: exportRows(results) };
+}
+
+/** A member's own export: deliveries made for them (they owe) and by them (owed to them). */
+export async function myCreditEntries(env, user) {
+  const { results } = await env.DB.prepare(
+    `${ENTRY_EXPORT} WHERE c.status = 'active' AND (l.member_id = ?1 OR (e.creditor_id = ?1 AND l.member_id <> ?1))
+      ORDER BY e.created_at ASC, e.rowid ASC LIMIT 20000`,
+  ).bind(user.id).all();
+  return exportRows(results).map((r) => ({ ...r, side: r.senderId === user.id ? "for me" : "by me" }));
+}
