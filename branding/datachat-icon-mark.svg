@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="peach" x1="0.1" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#fbd0b0"/><stop offset=".55" stop-color="#f2a679"/><stop offset="1" stop-color="#df8150"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="bg" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#2a201b"/><stop offset="1" stop-color="#0d0a09"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.42" r="0.6">
+      <stop offset="0" stop-color="#f2a679" stop-opacity=".16"/><stop offset="1" stop-color="#f2a679" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <g transform="translate(32 32) scale(1.6)">
+    <mask id="cut-mark" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="600">
+      <rect width="600" height="600" fill="#fff"/>
+      <polyline points="205,262 268,325 392,195" fill="none" stroke="#000" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/>
+    </mask>
+    <path d="M150 70 H300 A190 190 0 0 1 300 450 H258 L150 530 Q130 544 134 522 L152 450 Q110 450 110 410 V110 Q110 70 150 70 Z" fill="url(#peach)" mask="url(#cut-mark)"/>
+    <path d="M150 70 H300 A190 190 0 0 1 300 450 H258 L150 530 Q130 544 134 522 L152 450 Q110 450 110 410 V110 Q110 70 150 70 Z" fill="url(#sheen)" mask="url(#cut-mark)"/>
+  </g></svg>

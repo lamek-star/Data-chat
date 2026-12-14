@@ -1,34 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
-    <linearGradient id="peach" x1="0" y1="0" x2="0.35" y2="1">
-      <stop offset="0" stop-color="#f9caa8"/><stop offset="1" stop-color="#e58b5c"/>
+    <linearGradient id="peach" x1="0.1" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#fbd0b0"/><stop offset=".55" stop-color="#f2a679"/><stop offset="1" stop-color="#df8150"/>
     </linearGradient>
-    <linearGradient id="cream" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#f6f0ea"/><stop offset="1" stop-color="#d9cfc5"/>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/>
     </linearGradient>
-    <linearGradient id="bg" x1="0.2" y1="0" x2="0.8" y2="1">
-      <stop offset="0" stop-color="#2d221c"/><stop offset="1" stop-color="#0c0a09"/>
+    <linearGradient id="bg" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#2a201b"/><stop offset="1" stop-color="#0d0a09"/>
     </linearGradient>
-    <radialGradient id="glow" cx="0.22" cy="0.12" r="0.75">
-      <stop offset="0" stop-color="#f2a679" stop-opacity=".30"/><stop offset="1" stop-color="#f2a679" stop-opacity="0"/>
+    <radialGradient id="glow" cx="0.5" cy="0.42" r="0.6">
+      <stop offset="0" stop-color="#f2a679" stop-opacity=".16"/><stop offset="1" stop-color="#f2a679" stop-opacity="0"/>
     </radialGradient>
   </defs><rect width="1024" height="1024" fill="url(#bg)"/><rect width="1024" height="1024" fill="url(#glow)"/>
-  <g transform="translate(231.72 204.28) scale(0.98)">
-    <mask id="gap" maskUnits="userSpaceOnUse" x="-50" y="-50" width="700" height="700">
-      <rect x="-50" y="-50" width="700" height="700" fill="#fff"/>
-      <g fill="#000" stroke="#000" stroke-width="30" stroke-linejoin="round">
-        <circle cx="250" cy="330" r="230"/><path d="M118 505 L58 592 L205 540 Z"/>
-      </g>
+  <g transform="translate(212 212) scale(1)">
+    <mask id="cut-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="600">
+      <rect width="600" height="600" fill="#fff"/>
+      <polyline points="205,262 268,325 392,195" fill="none" stroke="#000" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/>
     </mask>
-    <g mask="url(#gap)" fill="url(#cream)">
-      <circle cx="372" cy="232" r="198"/>
-      <path d="M478 372 L566 470 L420 418 Z" stroke="url(#cream)" stroke-width="10" stroke-linejoin="round"/>
-    </g>
-    <g fill="url(#peach)">
-      <circle cx="250" cy="330" r="230"/>
-      <path d="M118 505 L58 592 L205 540 Z" stroke="url(#peach)" stroke-width="10" stroke-linejoin="round"/>
-    </g>
-    <path d="M250 214 L346 250 L346 330 C346 398 304 444 250 466 C196 444 154 398 154 330 L154 250 Z" fill="#1c1512"/>
-    <path d="M250 214 L346 250 L346 330 C346 398 304 444 250 466 C196 444 154 398 154 330 L154 250 Z" fill="none" stroke="rgba(255,236,220,.14)" stroke-width="5"/>
-    <polyline points="202,338 238,374 302,298" fill="none" stroke="#f7c19c" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M150 70 H300 A190 190 0 0 1 300 450 H258 L150 530 Q130 544 134 522 L152 450 Q110 450 110 410 V110 Q110 70 150 70 Z" fill="url(#peach)" mask="url(#cut-mask)"/>
+    <path d="M150 70 H300 A190 190 0 0 1 300 450 H258 L150 530 Q130 544 134 522 L152 450 Q110 450 110 410 V110 Q110 70 150 70 Z" fill="url(#sheen)" mask="url(#cut-mask)"/>
   </g></svg>
