@@ -1692,3 +1692,170 @@ aside nav button {
 .credit-deliver {
   padding: 4px 18px 18px;
 }
+
+/* ---- Fixes: contact rows packed at the top; tabs always fit; no wrapping buttons ---- */
+.contact-pane > .contact-list {
+  align-content: start;
+  grid-auto-rows: max-content;
+}
+.seg-tabs {
+  width: 100%;
+  max-width: 560px;
+}
+.seg-tabs button {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+  padding: 8px 6px;
+}
+.seg-tabs button em {
+  flex: none;
+}
+@media (max-width: 420px) {
+  .seg-tabs button {
+    gap: 5px;
+    font-size: 14px;
+  }
+  .seg-tabs button svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+.credit-member-head b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.credit-member-head button,
+.credit-card .secondary,
+.credit-panel .compact {
+  flex: none;
+  white-space: nowrap;
+}
+.credit-heading {
+  display: grid;
+  gap: 2px;
+}
+
+/* ---- Credit: owed to you / you owe / report ---- */
+.credit-explain {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(242, 166, 121, 0.08);
+  border: 1px solid rgba(242, 166, 121, 0.25);
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.credit-explain svg {
+  color: var(--gold2);
+  margin-top: 2px;
+}
+.credit-explain p {
+  margin: 0;
+}
+.credit-available.owed,
+.credit-table .owed,
+.credit-total .owed {
+  color: var(--gold2);
+}
+.credit-owes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.credit-owes li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.credit-owes b {
+  color: var(--gold2);
+  font-variant-numeric: tabular-nums;
+}
+.credit-group-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.credit-report .modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.credit-totals {
+  display: grid;
+  gap: 8px;
+}
+.credit-total {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 236, 220, 0.05);
+  border: 1px solid var(--line);
+}
+.credit-total small {
+  grid-column: 1 / -1;
+  color: var(--gold2);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.credit-total span {
+  display: grid;
+  font-size: 12px;
+  color: var(--muted);
+}
+.credit-total b {
+  font-size: 14px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.credit-table {
+  display: grid;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.credit-table > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+  font-size: 13.5px;
+}
+.credit-table > div.head {
+  border-top: 0;
+  background: rgba(255, 236, 220, 0.05);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.credit-table > div > span:not(:first-child) {
+  text-align: right;
+}
+.credit-table small {
+  display: block;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.credit-report-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.credit-reports {
+  margin-bottom: 14px;
+}

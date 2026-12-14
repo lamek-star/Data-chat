@@ -545,7 +545,9 @@ export async function uploadOfflineReceipt(body) {
 }
 
 // ---- Community credit (shared/credit.js) ----
-export const listMyCredit = async () => (await api("/api/credit")).lines;
+/** { lines: your limits and what you owe, receivables: what others owe you } */
+export const listMyCredit = () => api("/api/credit");
+export const listCreditSenders = async (currency) => (await api(`/api/credit/senders?currency=${encodeURIComponent(currency)}`)).senders;
 export const getCommunityCredit = (id) => api(`/api/credit/community?id=${encodeURIComponent(id)}`);
 export const grantCredit = (body) => api("/api/credit/grant", { method: "POST", body });
 export const recordRepayment = (body) => api("/api/credit/repayment", { method: "POST", body });

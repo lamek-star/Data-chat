@@ -1,17 +1,26 @@
 /**
  * Community credit, in the app (shared/credit.js keeps the ledger).
- *  - CreditPanel: Community > Credit. Your own credit in each group, and for
- *    groups you run, every member's credit with "Give credit" / "Repayment".
- *  - DeliverFromCreditModal: from a transaction, deduct it from your credit.
+ *
+ * How it works: a sender asks you to pay cash to someone. You pay with your
+ * own money, so the sender owes you. The group owner sets each sender's
+ * credit limit (how much they may owe); repaying restores it.
+ *
+ *  - CreditPanel (Community > Credit): what others owe you, what you owe,
+ *    and for groups you run, every member's limit plus a report.
+ *  - DeliverFromCreditModal: from a transaction, "deliver on credit" for the
+ *    sender who asked you.
+ *  - CreditReport: per community, exportable as CSV.
  * The server decides every balance; the app only shows what it returns.
  */
 import React, { useEffect, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronUp, HandCoins, RotateCcw, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronUp, Download, FileBarChart, HandCoins, RotateCcw, Wallet, X } from "lucide-react";
 import { Select } from "./ui/Select";
+import { saveFile } from "./lib/saveFile";
 import {
   deliverFromCredit,
   getCommunityCredit,
   grantCredit,
+  listCreditSenders,
   listMyCredit,
   recordRepayment,
   reverseCreditDelivery,
@@ -20,27 +29,19 @@ import {
 const fmt = (n, c) => `${c} ${Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 const when = (ms) => new Date(ms).toLocaleDateString([], { day: "numeric", month: "short" });
 const KIND = {
-  grant: ["Credit given", ArrowDownLeft, "plus"],
-  repayment: ["Repayment", ArrowDownLeft, "plus"],
+  grant: ["Limit raised", ArrowDownLeft, "plus"],
+  repayment: ["Repaid", ArrowDownLeft, "plus"],
   delivery: ["Delivered", ArrowUpRight, "minus"],
   reversal: ["Delivery undone", RotateCcw, "plus"],
 };
 
-function Meter({ line }) {
-  const used = line.given > 0 ? Math.min(1, Math.max(0, 1 - line.available / line.given)) : 0;
-  return (
-    <div className="credit-meter" aria-label={`${Math.round(used * 100)}% used`}>
-      <i style={{ width: `${used * 100}%` }} />
-    </div>
-  );
-}
-
-function Entries({ entries, currency }) {
+function Entries({ entries, currency, showCreditor }) {
   if (!entries?.length) return <p className="muted credit-empty">No activity yet.</p>;
   return (
     <ul className="credit-entries">
       {entries.map((e) => {
         const [label, IconC, sign] = KIND[e.kind] || [e.kind, Wallet, ""];
+        const who = e.kind === "delivery" && showCreditor && e.creditor ? `by ${e.creditor}` : e.by && `by ${e.by}`;
         return (
           <li key={e.id}>
             <span className={`credit-kind ${sign}`}>
@@ -48,7 +49,7 @@ function Entries({ entries, currency }) {
             </span>
             <span>
               <b>{label}</b>
-              <small>{[e.reference, e.note, e.by && `by ${e.by}`, when(e.createdAt)].filter(Boolean).join(" · ")}</small>
+              <small>{[e.reference, e.note, who, when(e.createdAt)].filter(Boolean).join(" · ")}</small>
             </span>
             <em className={sign}>
               {e.amount > 0 ? "+" : "−"}
@@ -61,37 +62,55 @@ function Entries({ entries, currency }) {
   );
 }
 
-function LineCard({ line, title, actions }) {
+function History({ children }) {
   const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="credit-more" onClick={() => setOpen((x) => !x)}>
+        {open ? <ChevronUp size={15} /> : <ChevronDown size={15} />} {open ? "Hide history" : "History"}
+      </button>
+      {open && children}
+    </>
+  );
+}
+
+/** A sender's limit: available, owed, and to whom. */
+function LimitCard({ line, title, actions, showCreditor }) {
+  const used = line.limit > 0 ? Math.min(1, Math.max(0, line.owed / line.limit)) : 0;
   return (
     <article className="credit-card">
       <div className="credit-top">
         <div>
           <small>{title}</small>
           <b className="credit-available">{fmt(line.available, line.currency)}</b>
-          <small>available</small>
+          <small>available of {fmt(line.limit, line.currency)} limit</small>
         </div>
         <Wallet size={22} className="credit-icon" />
       </div>
-      <Meter line={line} />
-      <div className="credit-stats">
-        <span>
-          Given <b>{fmt(line.given, line.currency)}</b>
-        </span>
-        <span>
-          Delivered <b>{fmt(line.delivered, line.currency)}</b>
-        </span>
+      <div className="credit-meter" aria-label={`${Math.round(used * 100)}% used`}>
+        <i style={{ width: `${used * 100}%` }} />
       </div>
+      {line.owedTo?.length > 0 ? (
+        <ul className="credit-owes">
+          {line.owedTo.map((d) => (
+            <li key={d.userId}>
+              <span>Owes {d.name}</span>
+              <b>{fmt(d.amount, line.currency)}</b>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <small className="muted">Owes nobody right now.</small>
+      )}
       {actions}
-      <button type="button" className="credit-more" onClick={() => setOpen((x) => !x)}>
-        {open ? <ChevronUp size={15} /> : <ChevronDown size={15} />} {open ? "Hide history" : "History"}
-      </button>
-      {open && <Entries entries={line.entries} currency={line.currency} />}
+      <History>
+        <Entries entries={line.entries} currency={line.currency} showCreditor={showCreditor} />
+      </History>
     </article>
   );
 }
 
-function AmountForm({ title, submitLabel, currencies, fixedCurrency, onSubmit, close }) {
+function AmountForm({ title, subtitle, submitLabel, currencies, fixedCurrency, max, onSubmit, close }) {
   const [busy, setBusy] = useState(false);
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
@@ -110,10 +129,11 @@ function AmountForm({ title, submitLabel, currencies, fixedCurrency, onSubmit, c
             if (ok) close();
           }}
         >
+          {subtitle && <p className="muted">{subtitle}</p>}
           <label>
             Amount
             <div className="row-fields">
-              <input name="amount" type="number" inputMode="decimal" min="0.01" step="0.01" required placeholder="0.00" />
+              <input name="amount" type="number" inputMode="decimal" min="0.01" step="0.01" max={max || undefined} required placeholder="0.00" />
               {fixedCurrency ? (
                 <input value={fixedCurrency} readOnly aria-label="Currency" className="currency-fixed" />
               ) : (
@@ -127,7 +147,7 @@ function AmountForm({ title, submitLabel, currencies, fixedCurrency, onSubmit, c
           </label>
           <label>
             Note (optional)
-            <input name="note" maxLength={200} placeholder="e.g. Weekly float, cash handed back" />
+            <input name="note" maxLength={200} placeholder="e.g. Paid in cash at the shop" />
           </label>
           <div className="modal-actions">
             <button type="button" className="secondary" onClick={close}>
@@ -144,16 +164,111 @@ function AmountForm({ title, submitLabel, currencies, fixedCurrency, onSubmit, c
   );
 }
 
+const csvCell = (v) => {
+  const s = String(v ?? "");
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+/** Per-community report: every member's limit, what they owe and to whom, with totals. */
+export function CreditReport({ groupId, close, setToast }) {
+  const [view, setView] = useState(null);
+  useEffect(() => {
+    getCommunityCredit(groupId)
+      .then(setView)
+      .catch((e) => (setToast(e.message), close()));
+  }, [groupId]);
+  const rows = (view?.members || []).flatMap((m) => m.lines.map((l) => ({ name: m.name, ...l })));
+  const exportCsv = async () => {
+    const header = ["Member", "Currency", "Limit", "Owed", "Available", "Owed to"];
+    const lines = rows.map((r) => [r.name, r.currency, r.limit, r.owed, r.available, r.owedTo.map((d) => `${d.name} ${d.amount}`).join("; ")]);
+    const totals = (view?.totals || []).map((t) => ["TOTAL", t.currency, t.limit, t.owed, t.available, ""]);
+    const csv = [header, ...lines, ...totals].map((r) => r.map(csvCell).join(",")).join("\n");
+    try {
+      const done = await saveFile(`${view.community.name.replace(/\W+/g, "-")}-credit-${new Date().toISOString().slice(0, 10)}.csv`, csv, "text/csv;charset=utf-8");
+      if (done === "downloaded") setToast("Credit report exported");
+    } catch (e) {
+      setToast(`Export failed: ${e.message}`);
+    }
+  };
+  return (
+    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+      <section className="modal credit-modal credit-report" role="dialog" aria-modal="true" aria-label="Credit report">
+        <div className="modal-head">
+          <h2>{view ? `${view.community.name}: credit report` : "Credit report"}</h2>
+          <button className="icon-btn" onClick={close} aria-label="Close">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="credit-deliver">
+          {!view && <p className="muted">Loading…</p>}
+          {view && (
+            <>
+              <div className="credit-totals">
+                {view.totals.length ? (
+                  view.totals.map((t) => (
+                    <div key={t.currency} className="credit-total">
+                      <small>{t.currency}</small>
+                      <span>
+                        Limits <b>{fmt(t.limit, t.currency)}</b>
+                      </span>
+                      <span>
+                        Owed <b className="owed">{fmt(t.owed, t.currency)}</b>
+                      </span>
+                      <span>
+                        Available <b>{fmt(t.available, t.currency)}</b>
+                      </span>
+                    </div>
+                  ))
+                ) : (
+                  <p className="muted">No credit given in this group yet.</p>
+                )}
+              </div>
+              {rows.length > 0 && (
+                <div className="credit-table" role="table" aria-label="Credit by member">
+                  <div role="row" className="head">
+                    <span>Member</span>
+                    <span>Owes</span>
+                    <span>Available</span>
+                  </div>
+                  {rows.map((r) => (
+                    <div role="row" key={r.id}>
+                      <span>
+                        <b>{r.name}</b>
+                        <small>{r.owedTo.length ? r.owedTo.map((d) => `to ${d.name} ${fmt(d.amount, r.currency)}`).join(", ") : `limit ${fmt(r.limit, r.currency)}`}</small>
+                      </span>
+                      <span className={r.owed > 0 ? "owed" : ""}>{fmt(r.owed, r.currency)}</span>
+                      <span>{fmt(r.available, r.currency)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="modal-actions">
+                <button className="secondary" onClick={close}>
+                  Close
+                </button>
+                <button className="primary" onClick={exportCsv} disabled={!rows.length}>
+                  <Download size={16} /> Export CSV
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 /** Community > Credit */
 export function CreditPanel({ groups, setToast, currencies }) {
-  const [lines, setLines] = useState(null);
+  const [mine, setMine] = useState(null);
   const [error, setError] = useState("");
   const [managed, setManaged] = useState({});
   const [form, setForm] = useState(null);
+  const [report, setReport] = useState("");
   const owned = (groups || []).filter((g) => g.canManage);
   const load = () =>
     listMyCredit()
-      .then((l) => (setLines(l), setError("")))
+      .then((r) => (setMine(r), setError("")))
       .catch((e) => setError(e.message));
   const loadGroup = (id) =>
     getCommunityCredit(id)
@@ -165,7 +280,6 @@ export function CreditPanel({ groups, setToast, currencies }) {
   useEffect(() => {
     owned.forEach((g) => loadGroup(g.id));
   }, [owned.map((g) => g.id).join(",")]);
-
   const run = async (fn, done) => {
     try {
       const r = await fn();
@@ -178,32 +292,78 @@ export function CreditPanel({ groups, setToast, currencies }) {
       return false;
     }
   };
+  const receivables = (mine?.receivables || []).filter((r) => r.owed > 0);
+  const settled = (mine?.receivables || []).filter((r) => r.owed <= 0);
 
   return (
     <div className="credit-panel">
-      <h3 className="credit-heading">Your credit</h3>
-      {error && <div className="error">{error}</div>}
-      {!lines && !error && <p className="muted">Loading…</p>}
-      {lines && !lines.length && (
-        <p className="muted credit-empty">
-          No credit yet. When a group owner gives you credit, it shows here, and each transaction you deliver is deducted from it.
+      <div className="credit-explain">
+        <Wallet size={18} />
+        <p>
+          When someone asks you to pay cash for them and you use your own money, deliver it <b>on their credit</b> from the transaction. They then owe you,
+          up to the limit their group owner sets.
         </p>
-      )}
-      <div className="credit-grid">
-        {(lines || []).map((l) => (
-          <LineCard key={l.id} line={l} title={l.communityName} />
-        ))}
       </div>
+      {error && <div className="error">{error}</div>}
+      {!mine && !error && <p className="muted">Loading…</p>}
+
+      {mine && (
+        <>
+          <h3 className="credit-heading">Owed to you</h3>
+          {receivables.length ? (
+            <div className="credit-grid">
+              {receivables.map((r) => (
+                <article key={r.lineId} className="credit-card">
+                  <div className="credit-top">
+                    <div>
+                      <small>{r.memberName} owes you</small>
+                      <b className="credit-available owed">{fmt(r.owed, r.currency)}</b>
+                      <small>{r.communityName}</small>
+                    </div>
+                    <ArrowDownLeft size={22} className="credit-icon" />
+                  </div>
+                  <button className="secondary compact" onClick={() => setForm({ kind: "repaid", rec: r })}>
+                    <HandCoins size={15} /> {r.memberName} paid me back
+                  </button>
+                  <History>
+                    <Entries entries={r.entries} currency={r.currency} />
+                  </History>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="muted credit-empty">
+              Nobody owes you. Deliver a transaction on someone's credit from Transactions (wallet button){settled.length ? "; earlier debts are settled." : "."}
+            </p>
+          )}
+
+          <h3 className="credit-heading">Your credit</h3>
+          {mine.lines.length ? (
+            <div className="credit-grid">
+              {mine.lines.map((l) => (
+                <LimitCard key={l.id} line={l} title={l.communityName} showCreditor />
+              ))}
+            </div>
+          ) : (
+            <p className="muted credit-empty">No credit limit yet. A group owner can give you one, so members can deliver cash for you.</p>
+          )}
+        </>
+      )}
 
       {owned.map((g) => {
         const view = managed[g.id];
         const others = view ? view.members.filter((m) => m.role !== "owner") : [];
         return (
           <section key={g.id} className="credit-group">
-            <h3 className="credit-heading">
-              Members of {g.name}
-              <small>You run this group</small>
-            </h3>
+            <div className="credit-group-head">
+              <h3 className="credit-heading">
+                Members of {g.name}
+                <small>You run this group</small>
+              </h3>
+              <button className="secondary compact" onClick={() => setReport(g.id)}>
+                <FileBarChart size={15} /> Report
+              </button>
+            </div>
             {!view && <p className="muted">Loading…</p>}
             {others.map((m) => (
               <div key={m.userId} className="credit-member">
@@ -216,20 +376,11 @@ export function CreditPanel({ groups, setToast, currencies }) {
                 {m.lines.length ? (
                   <div className="credit-grid">
                     {m.lines.map((l) => (
-                      <LineCard
-                        key={l.id}
-                        line={l}
-                        title={`${m.name} · ${l.currency}`}
-                        actions={
-                          <button className="secondary compact" onClick={() => setForm({ kind: "repay", group: g, member: m, line: l })}>
-                            <ArrowDownLeft size={15} /> Record repayment
-                          </button>
-                        }
-                      />
+                      <LimitCard key={l.id} line={l} title={`${m.name} · ${l.currency}`} showCreditor />
                     ))}
                   </div>
                 ) : (
-                  <p className="muted credit-empty">No credit given yet.</p>
+                  <p className="muted credit-empty">No credit limit yet.</p>
                 )}
               </div>
             ))}
@@ -241,54 +392,58 @@ export function CreditPanel({ groups, setToast, currencies }) {
       {form?.kind === "grant" && (
         <AmountForm
           title={`Give ${form.member.name} credit`}
+          subtitle={`How much more ${form.member.name} may owe members of ${form.group.name}.`}
           submitLabel="Give credit"
           currencies={currencies}
           close={() => setForm(null)}
           onSubmit={(f) =>
             run(
               () => grantCredit({ communityId: form.group.id, memberId: form.member.userId, currency: f.currency, amount: f.amount, note: f.note }),
-              (r) => `Credit given. ${form.member.name} now has ${fmt(r.available, f.currency)} available.`,
+              (r) => `Done. ${form.member.name} now has ${fmt(r.available, f.currency)} available.`,
             )
           }
         />
       )}
-      {form?.kind === "repay" && (
+      {form?.kind === "repaid" && (
         <AmountForm
-          title={`Repayment from ${form.member.name}`}
+          title={`${form.rec.memberName} paid you back`}
+          subtitle={`${form.rec.memberName} owes you ${fmt(form.rec.owed, form.rec.currency)}.`}
           submitLabel="Record repayment"
-          fixedCurrency={form.line.currency}
+          fixedCurrency={form.rec.currency}
+          max={form.rec.owed}
           close={() => setForm(null)}
           onSubmit={(f) =>
             run(
-              () => recordRepayment({ lineId: form.line.id, amount: f.amount, note: f.note }),
-              (r) => `Repayment recorded. ${fmt(r.available, form.line.currency)} available.`,
+              () => recordRepayment({ lineId: form.rec.lineId, amount: f.amount, note: f.note }),
+              (r) => (r.owed > 0 ? `Recorded. ${form.rec.memberName} still owes you ${fmt(r.owed, form.rec.currency)}.` : `Recorded. ${form.rec.memberName} is all settled.`),
             )
           }
         />
       )}
+      {report && <CreditReport groupId={report} close={() => setReport("")} setToast={setToast} />}
     </div>
   );
 }
 
-/** From a transaction: deduct it from your credit (or undo that). */
+/** From a transaction: you paid the cash for a sender; charge it to their credit (or undo that). */
 export function DeliverFromCreditModal({ record, save, close, setToast }) {
-  const [lines, setLines] = useState(null);
+  const [senders, setSenders] = useState(null);
   const [lineId, setLineId] = useState("");
   const [busy, setBusy] = useState(false);
   const currency = record.currency || "USD";
   const amount = Number(record.amount) || 0;
   useEffect(() => {
-    listMyCredit()
-      .then((all) => {
-        const usable = all.filter((l) => l.currency === currency && l.status === "active");
-        setLines(usable);
-        setLineId(record.creditLineId || usable[0]?.id || "");
+    listCreditSenders(currency)
+      .then((list) => {
+        setSenders(list);
+        const byName = list.find((s) => s.memberName && record.sender && s.memberName.toLowerCase() === String(record.sender).toLowerCase());
+        setLineId(record.creditLineId || byName?.lineId || list[0]?.lineId || "");
       })
-      .catch((e) => (setToast(e.message), setLines([])));
+      .catch((e) => (setToast(e.message), setSenders([])));
   }, [record.id]);
-  const line = lines?.find((l) => l.id === lineId);
+  const sender = senders?.find((s) => s.lineId === lineId);
   const already = Boolean(record.creditLineId);
-  const enough = line && line.available >= amount;
+  const enough = sender && sender.available >= amount;
   const update = (changes) => save((d) => ({ ...d, records: d.records.map((r) => (r.id === record.id ? { ...r, ...changes } : r)) }));
 
   const deliver = async () => {
@@ -297,12 +452,13 @@ export function DeliverFromCreditModal({ record, save, close, setToast }) {
       const r = await deliverFromCredit({ lineId, reference: record.id, amount, currency });
       update({
         status: "Completed",
-        tag: "Delivered",
+        tag: "Delivered on credit",
         creditLineId: lineId,
-        creditCommunity: line.communityName,
+        creditSender: sender.memberName,
+        creditCommunity: sender.communityName,
         creditDeliveredAt: new Date().toISOString(),
       });
-      setToast(`${fmt(amount, currency)} delivered from ${line.communityName} credit. ${fmt(r.available, currency)} left.`);
+      setToast(`Delivered on ${sender.memberName}'s credit. ${sender.memberName} owes you ${fmt(r.owedToYou, currency)}.`);
       close();
     } catch (e) {
       setToast(e.message);
@@ -313,9 +469,9 @@ export function DeliverFromCreditModal({ record, save, close, setToast }) {
   const undo = async () => {
     setBusy(true);
     try {
-      const r = await reverseCreditDelivery({ lineId: record.creditLineId, reference: record.id });
-      update({ creditLineId: null, creditCommunity: null, creditDeliveredAt: null, status: "Pending", tag: "Pending review" });
-      setToast(`Delivery undone. ${fmt(r.available, currency)} available again.`);
+      await reverseCreditDelivery({ lineId: record.creditLineId, reference: record.id });
+      update({ creditLineId: null, creditSender: null, creditCommunity: null, creditDeliveredAt: null, status: "Pending", tag: "Pending review" });
+      setToast("Delivery undone; the amount is no longer owed.");
       close();
     } catch (e) {
       setToast(e.message);
@@ -326,50 +482,57 @@ export function DeliverFromCreditModal({ record, save, close, setToast }) {
 
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <section className="modal credit-modal" role="dialog" aria-modal="true" aria-label="Deliver from credit">
+      <section className="modal credit-modal" role="dialog" aria-modal="true" aria-label="Deliver on credit">
         <div className="modal-head">
-          <h2>{already ? "Delivered from credit" : "Deliver from credit"}</h2>
+          <h2>{already ? "Delivered on credit" : "Deliver on credit"}</h2>
         </div>
         <div className="credit-deliver">
           <div className="credit-deliver-tx">
             <span>
               <b>{record.id}</b>
-              <small>to {record.receiver}</small>
+              <small>cash to {record.receiver}</small>
             </span>
             <b>{fmt(amount, currency)}</b>
           </div>
-          {!lines && <p className="muted">Loading your credit…</p>}
-          {lines && !lines.length && !already && (
-            <p className="muted">You have no {currency} credit. A group owner can give you credit in Community › Credit.</p>
+          {!already && (
+            <p className="muted">You pay the cash with your own money; the person who asked you owes it back to you.</p>
           )}
-          {lines && lines.length > 0 && !already && (
+          {!senders && <p className="muted">Loading…</p>}
+          {senders && !senders.length && !already && (
+            <p className="muted">
+              Nobody in your groups has {currency} credit yet. The group owner gives members credit in Community › Credit.
+            </p>
+          )}
+          {senders && senders.length > 0 && !already && (
             <>
               <label>
-                Deduct from
-                <Select value={lineId} onChange={(e) => setLineId(e.target.value)} aria-label="Credit to use">
-                  {lines.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.communityName} · {fmt(l.available, l.currency)} available
+                Who asked you to deliver this?
+                <Select value={lineId} onChange={(e) => setLineId(e.target.value)} aria-label="Who asked you to deliver this?">
+                  {senders.map((s) => (
+                    <option key={s.lineId} value={s.lineId}>
+                      {s.memberName} · {s.communityName}
                     </option>
                   ))}
                 </Select>
               </label>
-              {line && (
+              {sender && (
                 <div className={`credit-after ${enough ? "" : "short"}`}>
-                  <span>Available now</span>
-                  <b>{fmt(line.available, currency)}</b>
+                  <span>{sender.memberName}'s credit available</span>
+                  <b>{fmt(sender.available, currency)}</b>
                   <span>After this delivery</span>
-                  <b>{fmt(line.available - amount, currency)}</b>
+                  <b>{fmt(sender.available - amount, currency)}</b>
+                  <span>{sender.memberName} will owe you</span>
+                  <b>+{fmt(amount, currency)}</b>
                 </div>
               )}
-              {line && !enough && <p className="error">Not enough credit for this transaction. Ask the group owner for more, or record a repayment first.</p>}
+              {sender && !enough && <p className="error">{sender.memberName} doesn't have enough credit for this. Ask the group owner to raise their limit.</p>}
             </>
           )}
           {already && (
             <p className="muted">
-              Deducted from {record.creditCommunity || "your credit"}
-              {record.creditDeliveredAt ? ` on ${new Date(record.creditDeliveredAt).toLocaleDateString()}` : ""}. If it was a mistake or the
-              transfer was cancelled, undo it and the amount goes back.
+              Charged to {record.creditSender || "the sender"}'s credit in {record.creditCommunity || "your group"}
+              {record.creditDeliveredAt ? ` on ${new Date(record.creditDeliveredAt).toLocaleDateString()}` : ""}; they owe you {fmt(amount, currency)}. If it was a
+              mistake or the transfer was cancelled, undo it.
             </p>
           )}
           <div className="modal-actions">
@@ -381,13 +544,45 @@ export function DeliverFromCreditModal({ record, save, close, setToast }) {
                 <RotateCcw size={16} /> Undo delivery
               </button>
             ) : (
-              <button className="primary" disabled={busy || !line || !enough} onClick={deliver}>
-                <Wallet size={16} /> {busy ? "Delivering…" : "Deliver"}
+              <button className="primary" disabled={busy || !sender || !enough} onClick={deliver}>
+                <Wallet size={16} /> {busy ? "Saving…" : "Deliver on credit"}
               </button>
             )}
           </div>
         </div>
       </section>
     </div>
+  );
+}
+
+/** Reports page: a credit report for each group you run. */
+export function CreditReportsSection({ setToast }) {
+  const [groups, setGroups] = useState(null);
+  const [open, setOpen] = useState("");
+  useEffect(() => {
+    import("./cloud/cloudClient").then(({ listCommunities }) =>
+      listCommunities()
+        .then((list) => setGroups(list.filter((g) => g.canManage)))
+        .catch(() => setGroups([])),
+    );
+  }, []);
+  if (!groups?.length) return null;
+  return (
+    <section className="panel credit-reports">
+      <div className="panel-title">
+        <div>
+          <h2>Community credit</h2>
+          <p>Limits, what each member owes and to whom, for the groups you run.</p>
+        </div>
+      </div>
+      <div className="credit-report-list">
+        {groups.map((g) => (
+          <button key={g.id} className="secondary" onClick={() => setOpen(g.id)}>
+            <FileBarChart size={16} /> {g.name}
+          </button>
+        ))}
+      </div>
+      {open && <CreditReport groupId={open} close={() => setOpen("")} setToast={setToast} />}
+    </section>
   );
 }

@@ -5,7 +5,7 @@ import { saveFile } from "./lib/saveFile";
 import { Share as NativeShare } from "@capacitor/share";
 import { Capacitor } from "@capacitor/core";
 import { GroupChat } from "./GroupChat";
-import { CreditPanel, DeliverFromCreditModal } from "./Credit";
+import { CreditPanel, CreditReportsSection, DeliverFromCreditModal } from "./Credit";
 import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import {
@@ -4522,7 +4522,7 @@ function RecordRow({ r, edit, del, update, handoff, share, deliver }) {
       <td>
         <span className={"badge " + r.status.toLowerCase()}>{r.status}</span>
         <small>{r.tag}</small>
-        {r.creditLineId && <small className="credit-chip">Paid from {r.creditCommunity || "credit"}</small>}
+        {r.creditLineId && <small className="credit-chip">On {r.creditSender ? `${r.creditSender}'s` : "a sender's"} credit</small>}
       </td>
       <td>
         <button
@@ -4547,7 +4547,7 @@ function RecordRow({ r, edit, del, update, handoff, share, deliver }) {
             <Icon name="Share2" />
           </button>
           {deliver && (
-            <button title={r.creditLineId ? "Delivered from credit" : "Deliver from credit"} aria-label="Deliver from credit" className={r.creditLineId ? "on" : ""} onClick={deliver}>
+            <button title={r.creditLineId ? "Delivered on credit" : "Deliver on credit"} aria-label="Deliver on credit" className={r.creditLineId ? "on" : ""} onClick={deliver}>
               <Icon name="Wallet" />
             </button>
           )}
@@ -5294,7 +5294,7 @@ function Review({ records, close, update }) {
     </Modal>
   );
 }
-function Reports({ db, user }) {
+function Reports({ db, user, setToast }) {
   const rows = db.records.filter((x) => x.owner === user.id),
     months = [
       "Jan",
@@ -5332,6 +5332,7 @@ function Reports({ db, user }) {
         sub="A clear view of transaction performance and transfer corridors"
       />
       <Stats records={rows} />
+      {cloudConfigured && <CreditReportsSection setToast={setToast} />}
       <div className="charts">
         <section className="panel chart-wide">
           <div className="panel-title">
