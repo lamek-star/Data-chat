@@ -3905,8 +3905,9 @@ function ContactModal({ user, db, save, close, setToast, initialCode = "", onAdd
   };
   useEffect(() => () => void stopCamera(), []);
 
+  // A deleted contact doesn't count: adding them again brings them back.
   const existingContact = (profileId) =>
-    (db?.contacts || []).find((x) => x.owner === user.id && x.remoteUserId === profileId);
+    (db?.contacts || []).find((x) => x.owner === user.id && x.remoteUserId === profileId && !x.deletedAt);
 
   /** Look the member up, then ask for confirmation before adding. */
   const lookup = async ({ userId, contactCode }) => {
@@ -4017,7 +4018,26 @@ function ContactModal({ user, db, save, close, setToast, initialCode = "", onAdd
     const profile = found;
     const contactId = `cloud-${profile.id}`;
     save((d) => {
-      if (d.contacts.some((contact) => contact.remoteUserId === profile.id)) return d;
+      const previous = d.contacts.find((contact) => contact.owner === user.id && contact.remoteUserId === profile.id);
+      // Deleted earlier: restore the same contact (same id) with their current details.
+      if (previous?.deletedAt)
+        return {
+          ...d,
+          contacts: d.contacts.map((c) =>
+            c.id === previous.id
+              ? {
+                  ...c,
+                  deletedAt: null,
+                  name: profile.display_name,
+                  contactCode: profile.contact_code,
+                  phone: `ID ${profile.contact_code}`,
+                  country: profile.country || c.country || "Global",
+                  profilePhoto: profile.avatar_url || null,
+                }
+              : c,
+          ),
+        };
+      if (previous) return d;
       return {
         ...d,
         contacts: [
