@@ -28,6 +28,7 @@ import {
   reverseCreditDelivery,
 } from "./cloud/cloudClient";
 
+import { tx } from "./i18n/index.js";
 const fmt = (n, c) => `${c} ${Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 const when = (ms) => new Date(ms).toLocaleDateString([], { day: "numeric", month: "short" });
 const KIND = {
@@ -38,7 +39,7 @@ const KIND = {
 };
 
 function Entries({ entries, currency, showCreditor }) {
-  if (!entries?.length) return <p className="muted credit-empty">No activity yet.</p>;
+  if (!entries?.length) return <p className="muted credit-empty">{tx("No activity yet.")}</p>;
   return (
     <ul className="credit-entries">
       {entries.map((e) => {
@@ -69,7 +70,7 @@ function History({ children }) {
   return (
     <>
       <button type="button" className="credit-more" onClick={() => setOpen((x) => !x)}>
-        {open ? <ChevronUp size={15} /> : <ChevronDown size={15} />} {open ? "Hide history" : "History"}
+        {open ? <ChevronUp size={15} /> : <ChevronDown size={15} />} {open ? tx("Hide history") : tx("History")}
       </button>
       {open && children}
     </>
@@ -85,24 +86,24 @@ function LimitCard({ line, title, actions, showCreditor }) {
         <div>
           <small>{title}</small>
           <b className="credit-available">{fmt(line.available, line.currency)}</b>
-          <small>available of {fmt(line.limit, line.currency)} limit</small>
+          <small>{tx("available of")} {fmt(line.limit, line.currency)} {tx("limit")}</small>
         </div>
         <Wallet size={22} className="credit-icon" />
       </div>
-      <div className="credit-meter" aria-label={`${Math.round(used * 100)}% used`}>
+      <div className="credit-meter" aria-label={tx("{0}% used", Math.round(used * 100))}>
         <i style={{ width: `${used * 100}%` }} />
       </div>
       {line.owedTo?.length > 0 ? (
         <ul className="credit-owes">
           {line.owedTo.map((d) => (
             <li key={d.userId}>
-              <span>Owes {d.name}</span>
+              <span>{tx("Owes")} {d.name}</span>
               <b>{fmt(d.amount, line.currency)}</b>
             </li>
           ))}
         </ul>
       ) : (
-        <small className="muted">Owes nobody right now.</small>
+        <small className="muted">{tx("Owes nobody right now.")}</small>
       )}
       {actions}
       <History>
@@ -133,13 +134,13 @@ function AmountForm({ title, subtitle, submitLabel, currencies, fixedCurrency, m
         >
           {subtitle && <p className="muted">{subtitle}</p>}
           <label>
-            Amount
+           {tx("Amount")}
             <div className="row-fields">
               <input name="amount" type="number" inputMode="decimal" min="0.01" step="0.01" max={max || undefined} required placeholder="0.00" />
               {fixedCurrency ? (
-                <input value={fixedCurrency} readOnly aria-label="Currency" className="currency-fixed" />
+                <input value={fixedCurrency} readOnly aria-label={tx("Currency")} className="currency-fixed" />
               ) : (
-                <Select name="currency" defaultValue={currencies[0]} aria-label="Currency">
+                <Select name="currency" defaultValue={currencies[0]} aria-label={tx("Currency")}>
                   {currencies.map((c) => (
                     <option key={c}>{c}</option>
                   ))}
@@ -148,16 +149,16 @@ function AmountForm({ title, subtitle, submitLabel, currencies, fixedCurrency, m
             </div>
           </label>
           <label>
-            Note (optional)
-            <input name="note" maxLength={200} placeholder="e.g. Paid in cash at the shop" />
+           {tx("Note (optional)")}
+            <input name="note" maxLength={200} placeholder={tx("e.g. Paid in cash at the shop")} />
           </label>
           <div className="modal-actions">
             <button type="button" className="secondary" onClick={close}>
-              Cancel
+             {tx("Cancel")}
             </button>
             <button className="primary" disabled={busy}>
               <HandCoins size={16} />
-              {busy ? "Saving…" : submitLabel}
+              {busy ? tx("Saving…") : submitLabel}
             </button>
           </div>
         </form>
@@ -185,7 +186,7 @@ async function exportFile(name, rows, setToast, done) {
     const r = await saveFile(name, toCsv(rows), "text/csv;charset=utf-8");
     if (r === "downloaded") setToast(done);
   } catch (e) {
-    setToast(`Export failed: ${e.message}`);
+    setToast(tx("Export failed: {0}", e.message));
   }
 }
 
@@ -242,15 +243,15 @@ export function CreditReport({ groupId, close, setToast }) {
   };
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <section className="modal credit-modal credit-report" role="dialog" aria-modal="true" aria-label="Credit report">
+      <section className="modal credit-modal credit-report" role="dialog" aria-modal="true" aria-label={tx("Credit report")}>
         <div className="modal-head">
-          <h2>{view ? `${view.community.name}: credit report` : "Credit report"}</h2>
-          <button className="icon-btn" onClick={close} aria-label="Close">
+          <h2>{view ? tx("{0}: credit report", view.community.name) : tx("Credit report")}</h2>
+          <button className="icon-btn" onClick={close} aria-label={tx("Close")}>
             <X size={18} />
           </button>
         </div>
         <div className="credit-deliver">
-          {!view && <p className="muted">Loading…</p>}
+          {!view && <p className="muted">{tx("Loading…")}</p>}
           {view && (
             <>
               <div className="credit-totals">
@@ -259,26 +260,26 @@ export function CreditReport({ groupId, close, setToast }) {
                     <div key={t.currency} className="credit-total">
                       <small>{t.currency}</small>
                       <span>
-                        Limits <b>{fmt(t.limit, t.currency)}</b>
+                       {tx("Limits")} <b>{fmt(t.limit, t.currency)}</b>
                       </span>
                       <span>
-                        Owed <b className="owed">{fmt(t.owed, t.currency)}</b>
+                       {tx("Owed")} <b className="owed">{fmt(t.owed, t.currency)}</b>
                       </span>
                       <span>
-                        Available <b>{fmt(t.available, t.currency)}</b>
+                       {tx("Available")} <b>{fmt(t.available, t.currency)}</b>
                       </span>
                     </div>
                   ))
                 ) : (
-                  <p className="muted">No credit given in this group yet.</p>
+                  <p className="muted">{tx("No credit given in this group yet.")}</p>
                 )}
               </div>
               {rows.length > 0 && (
-                <div className="credit-table" role="table" aria-label="Credit by member">
+                <div className="credit-table" role="table" aria-label={tx("Credit by member")}>
                   <div role="row" className="head">
-                    <span>Member</span>
-                    <span>Owes</span>
-                    <span>Available</span>
+                    <span>{tx("Member")}</span>
+                    <span>{tx("Owes")}</span>
+                    <span>{tx("Available")}</span>
                   </div>
                   {rows.map((r) => (
                     <div role="row" key={r.id}>
@@ -294,13 +295,13 @@ export function CreditReport({ groupId, close, setToast }) {
               )}
               <div className="credit-export-actions">
                 <button className="primary" onClick={exportFull} disabled={!rows.length || Boolean(busy)}>
-                  <Download size={16} /> {busy === "full" ? "Preparing…" : "Full report (CSV)"}
+                  <Download size={16} /> {busy === "full" ? tx("Preparing…") : tx("Full report (CSV)")}
                 </button>
                 <button className="secondary" onClick={exportDeliveries} disabled={!rows.length || Boolean(busy)}>
-                  <Download size={16} /> {busy === "deliveries" ? "Preparing…" : "All deliveries (CSV)"}
+                  <Download size={16} /> {busy === "deliveries" ? tx("Preparing…") : tx("All deliveries (CSV)")}
                 </button>
                 <button className="secondary" onClick={close}>
-                  Close
+                 {tx("Close")}
                 </button>
               </div>
             </>
@@ -353,8 +354,7 @@ export function CreditPanel({ groups, setToast, currencies }) {
       <div className="credit-explain">
         <Wallet size={18} />
         <p>
-          When someone asks you to pay cash for them and you use your own money, deliver it <b>on their credit</b> from the transaction. They then owe you,
-          up to the limit their group owner sets.
+         {tx("When someone asks you to pay cash for them and you use your own money, deliver it")} <b>{tx("on their credit")}</b> {tx("from the transaction. They then owe you, up to the limit their group owner sets.")}
         </p>
       </div>
       {mine && (mine.lines.length > 0 || (mine.receivables || []).length > 0) && (
@@ -385,29 +385,29 @@ export function CreditPanel({ groups, setToast, currencies }) {
             }
           }}
         >
-          <Download size={15} /> Export my credit (CSV)
+          <Download size={15} /> {tx("Export my credit (CSV)")}
         </button>
       )}
       {error && <div className="error">{error}</div>}
-      {!mine && !error && <p className="muted">Loading…</p>}
+      {!mine && !error && <p className="muted">{tx("Loading…")}</p>}
 
       {mine && (
         <>
-          <h3 className="credit-heading">Owed to you</h3>
+          <h3 className="credit-heading">{tx("Owed to you")}</h3>
           {receivables.length ? (
             <div className="credit-grid">
               {receivables.map((r) => (
                 <article key={r.lineId} className="credit-card">
                   <div className="credit-top">
                     <div>
-                      <small>{r.memberName} owes you</small>
+                      <small>{r.memberName} {tx("owes you")}</small>
                       <b className="credit-available owed">{fmt(r.owed, r.currency)}</b>
                       <small>{r.communityName}</small>
                     </div>
                     <ArrowDownLeft size={22} className="credit-icon" />
                   </div>
                   <button className="secondary compact" onClick={() => setForm({ kind: "repaid", rec: r })}>
-                    <HandCoins size={15} /> {r.memberName} paid me back
+                    <HandCoins size={15} /> {r.memberName} {tx("paid me back")}
                   </button>
                   <History>
                     <Entries entries={r.entries} currency={r.currency} />
@@ -417,11 +417,11 @@ export function CreditPanel({ groups, setToast, currencies }) {
             </div>
           ) : (
             <p className="muted credit-empty">
-              Nobody owes you. Deliver a transaction on someone's credit from Transactions (wallet button){settled.length ? "; earlier debts are settled." : "."}
+             {tx("Nobody owes you. Deliver a transaction on someone's credit from Transactions (wallet button)")}{settled.length ? tx("; earlier debts are settled.") : "."}
             </p>
           )}
 
-          <h3 className="credit-heading">Your credit</h3>
+          <h3 className="credit-heading">{tx("Your credit")}</h3>
           {mine.lines.length ? (
             <div className="credit-grid">
               {mine.lines.map((l) => (
@@ -429,7 +429,7 @@ export function CreditPanel({ groups, setToast, currencies }) {
               ))}
             </div>
           ) : (
-            <p className="muted credit-empty">No credit limit yet. A group owner can give you one, so members can deliver cash for you.</p>
+            <p className="muted credit-empty">{tx("No credit limit yet. A group owner can give you one, so members can deliver cash for you.")}</p>
           )}
         </>
       )}
@@ -441,20 +441,20 @@ export function CreditPanel({ groups, setToast, currencies }) {
           <section key={g.id} className="credit-group">
             <div className="credit-group-head">
               <h3 className="credit-heading">
-                Members of {g.name}
-                <small>You run this group</small>
+               {tx("Members of")} {g.name}
+                <small>{tx("You run this group")}</small>
               </h3>
               <button className="secondary compact" onClick={() => setReport(g.id)}>
-                <FileBarChart size={15} /> Report
+                <FileBarChart size={15} /> {tx("Report")}
               </button>
             </div>
-            {!view && <p className="muted">Loading…</p>}
+            {!view && <p className="muted">{tx("Loading…")}</p>}
             {others.map((m) => (
               <div key={m.userId} className="credit-member">
                 <div className="credit-member-head">
                   <b>{m.name}</b>
                   <button className="secondary compact" onClick={() => setForm({ kind: "grant", group: g, member: m })}>
-                    <HandCoins size={15} /> Give credit
+                    <HandCoins size={15} /> {tx("Give credit")}
                   </button>
                 </div>
                 {m.lines.length ? (
@@ -464,20 +464,20 @@ export function CreditPanel({ groups, setToast, currencies }) {
                     ))}
                   </div>
                 ) : (
-                  <p className="muted credit-empty">No credit limit yet.</p>
+                  <p className="muted credit-empty">{tx("No credit limit yet.")}</p>
                 )}
               </div>
             ))}
-            {view && !others.length && <p className="muted credit-empty">No members yet. Approve join requests in Groups first.</p>}
+            {view && !others.length && <p className="muted credit-empty">{tx("No members yet. Approve join requests in Groups first.")}</p>}
           </section>
         );
       })}
 
       {form?.kind === "grant" && (
         <AmountForm
-          title={`Give ${form.member.name} credit`}
-          subtitle={`How much more ${form.member.name} may owe members of ${form.group.name}.`}
-          submitLabel="Give credit"
+          title={tx("Give {0} credit", form.member.name)}
+          subtitle={tx("How much more {0} may owe members of {1}.", form.member.name, form.group.name)}
+          submitLabel={tx("Give credit")}
           currencies={currencies}
           close={() => setForm(null)}
           onSubmit={(f) =>
@@ -490,9 +490,9 @@ export function CreditPanel({ groups, setToast, currencies }) {
       )}
       {form?.kind === "repaid" && (
         <AmountForm
-          title={`${form.rec.memberName} paid you back`}
-          subtitle={`${form.rec.memberName} owes you ${fmt(form.rec.owed, form.rec.currency)}.`}
-          submitLabel="Record repayment"
+          title={tx("{0} paid you back", form.rec.memberName)}
+          subtitle={tx("{0} owes you {1}.", form.rec.memberName, fmt(form.rec.owed, form.rec.currency))}
+          submitLabel={tx("Record repayment")}
           fixedCurrency={form.rec.currency}
           max={form.rec.owed}
           close={() => setForm(null)}
@@ -542,7 +542,7 @@ export function DeliverFromCreditModal({ record, save, close, setToast }) {
         creditCommunity: sender.communityName,
         creditDeliveredAt: new Date().toISOString(),
       });
-      setToast(`Delivered on ${sender.memberName}'s credit. ${sender.memberName} owes you ${fmt(r.owedToYou, currency)}.`);
+      setToast(tx("Delivered on {0}'s credit. {1} owes you {2}.", sender.memberName, sender.memberName, fmt(r.owedToYou, currency)));
       close();
     } catch (e) {
       setToast(e.message);
@@ -555,7 +555,7 @@ export function DeliverFromCreditModal({ record, save, close, setToast }) {
     try {
       await reverseCreditDelivery({ lineId: record.creditLineId, reference: record.id });
       update({ creditLineId: null, creditSender: null, creditCommunity: null, creditDeliveredAt: null, status: "Pending", tag: "Pending review" });
-      setToast("Delivery undone; the amount is no longer owed.");
+      setToast(tx("Delivery undone; the amount is no longer owed."));
       close();
     } catch (e) {
       setToast(e.message);
@@ -566,32 +566,32 @@ export function DeliverFromCreditModal({ record, save, close, setToast }) {
 
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <section className="modal credit-modal" role="dialog" aria-modal="true" aria-label="Deliver on credit">
+      <section className="modal credit-modal" role="dialog" aria-modal="true" aria-label={tx("Deliver on credit")}>
         <div className="modal-head">
-          <h2>{already ? "Delivered on credit" : "Deliver on credit"}</h2>
+          <h2>{already ? tx("Delivered on credit") : tx("Deliver on credit")}</h2>
         </div>
         <div className="credit-deliver">
           <div className="credit-deliver-tx">
             <span>
               <b>{record.id}</b>
-              <small>cash to {record.receiver}</small>
+              <small>{tx("cash to")} {record.receiver}</small>
             </span>
             <b>{fmt(amount, currency)}</b>
           </div>
           {!already && (
-            <p className="muted">You pay the cash with your own money; the person who asked you owes it back to you.</p>
+            <p className="muted">{tx("You pay the cash with your own money; the person who asked you owes it back to you.")}</p>
           )}
-          {!senders && <p className="muted">Loading…</p>}
+          {!senders && <p className="muted">{tx("Loading…")}</p>}
           {senders && !senders.length && !already && (
             <p className="muted">
-              Nobody in your groups has {currency} credit yet. The group owner gives members credit in Community › Credit.
+             {tx("Nobody in your groups has")} {currency} {tx("credit yet. The group owner gives members credit in Community › Credit.")}
             </p>
           )}
           {senders && senders.length > 0 && !already && (
             <>
               <label>
-                Who asked you to deliver this?
-                <Select value={lineId} onChange={(e) => setLineId(e.target.value)} aria-label="Who asked you to deliver this?">
+               {tx("Who asked you to deliver this?")}
+                <Select value={lineId} onChange={(e) => setLineId(e.target.value)} aria-label={tx("Who asked you to deliver this?")}>
                   {senders.map((s) => (
                     <option key={s.lineId} value={s.lineId}>
                       {s.memberName} · {s.communityName}
@@ -601,35 +601,34 @@ export function DeliverFromCreditModal({ record, save, close, setToast }) {
               </label>
               {sender && (
                 <div className={`credit-after ${enough ? "" : "short"}`}>
-                  <span>{sender.memberName}'s credit available</span>
+                  <span>{sender.memberName}{tx("'s credit available")}</span>
                   <b>{fmt(sender.available, currency)}</b>
-                  <span>After this delivery</span>
+                  <span>{tx("After this delivery")}</span>
                   <b>{fmt(sender.available - amount, currency)}</b>
-                  <span>{sender.memberName} will owe you</span>
+                  <span>{sender.memberName} {tx("will owe you")}</span>
                   <b>+{fmt(amount, currency)}</b>
                 </div>
               )}
-              {sender && !enough && <p className="error">{sender.memberName} doesn't have enough credit for this. Ask the group owner to raise their limit.</p>}
+              {sender && !enough && <p className="error">{sender.memberName} {tx("doesn't have enough credit for this. Ask the group owner to raise their limit.")}</p>}
             </>
           )}
           {already && (
             <p className="muted">
-              Charged to {record.creditSender || "the sender"}'s credit in {record.creditCommunity || "your group"}
-              {record.creditDeliveredAt ? ` on ${new Date(record.creditDeliveredAt).toLocaleDateString()}` : ""}; they owe you {fmt(amount, currency)}. If it was a
-              mistake or the transfer was cancelled, undo it.
+             {tx("Charged to")} {record.creditSender || tx("the sender")}{tx("'s credit in")} {record.creditCommunity || tx("your group")}
+              {record.creditDeliveredAt ? ` on ${new Date(record.creditDeliveredAt).toLocaleDateString()}` : ""}{tx("; they owe you")} {fmt(amount, currency)}{tx(". If it was a mistake or the transfer was cancelled, undo it.")}
             </p>
           )}
           <div className="modal-actions">
             <button className="secondary" onClick={close}>
-              Close
+             {tx("Close")}
             </button>
             {already ? (
               <button className="secondary" disabled={busy} onClick={undo}>
-                <RotateCcw size={16} /> Undo delivery
+                <RotateCcw size={16} /> {tx("Undo delivery")}
               </button>
             ) : (
               <button className="primary" disabled={busy || !sender || !enough} onClick={deliver}>
-                <Wallet size={16} /> {busy ? "Saving…" : "Deliver on credit"}
+                <Wallet size={16} /> {busy ? tx("Saving…") : tx("Deliver on credit")}
               </button>
             )}
           </div>
@@ -655,8 +654,8 @@ export function CreditReportsSection({ setToast }) {
     <section className="panel credit-reports">
       <div className="panel-title">
         <div>
-          <h2>Community credit</h2>
-          <p>Limits, what each member owes and to whom, for the groups you run.</p>
+          <h2>{tx("Community credit")}</h2>
+          <p>{tx("Limits, what each member owes and to whom, for the groups you run.")}</p>
         </div>
       </div>
       <div className="credit-report-list">

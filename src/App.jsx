@@ -99,6 +99,7 @@ import {
   Cell,
 } from "recharts";
 
+import { tx, LANGUAGES, language as currentLanguage, setLanguage } from "./i18n/index.js";
 const K = "datachat-v1";
 const API_BASE = (
   import.meta.env.VITE_API_BASE_URL ??
@@ -357,7 +358,7 @@ async function loadCloudDb(authUser) {
   ]);
   if (entitlement.status === "suspended") {
     await cloudSignOut().catch(() => {});
-    throw new Error("This account is suspended. Contact support.");
+    throw new Error(tx("This account is suspended. Contact support."));
   }
   // Plan and role come only from datachat_entitlements. user_metadata is
   // editable by the user and must never decide access.
@@ -713,7 +714,7 @@ function App() {
       onError: (_error, failures) => {
         if (failures >= 2 && !warned) {
           warned = true;
-          setToast("Saved on this device. DataChat will sync when the connection improves.");
+          setToast(tx("Saved on this device. DataChat will sync when the connection improves."));
         }
       },
     });
@@ -747,7 +748,7 @@ function App() {
         if (error?.status === 0) {
           setServerUnreachable(true); // keep the saved copy on screen
           setTimeout(() => active && setSessionAttempt((n) => n + 1), 20000);
-        } else setToast(`Cloud data load failed: ${error.message}`);
+        } else setToast(tx("Cloud data load failed: {0}", error.message));
       });
     return () => {
       active = false;
@@ -897,7 +898,7 @@ function App() {
     const checkout = params.get("checkout");
     const sessionId = params.get("session_id");
     if (checkout === "cancelled") {
-      setToast("Checkout cancelled. No charge was made.");
+      setToast(tx("Checkout cancelled. No charge was made."));
       window.history.replaceState({}, "", window.location.pathname);
       return;
     }
@@ -905,21 +906,21 @@ function App() {
     fetch(apiUrl(`/api/stripe/session-status?session_id=${encodeURIComponent(sessionId)}`))
       .then(async (response) => {
         const result = await response.json();
-        if (!response.ok) throw new Error(result.error || "Could not verify payment.");
-        if (result.userId !== user.id || result.paymentStatus !== "paid") throw new Error("Stripe has not confirmed this subscription payment.");
+        if (!response.ok) throw new Error(result.error || tx("Could not verify payment."));
+        if (result.userId !== user.id || result.paymentStatus !== "paid") throw new Error(tx("Stripe has not confirmed this subscription payment."));
         // The server records Pro in datachat_entitlements; read it back
         // instead of trusting this redirect.
         if (cloudConfigured) {
           const entitlement = await loadEntitlement(user.id);
           if (entitlement.plan !== "Pro")
-            throw new Error("Payment received. Pro will appear within a minute; reopen the app if it does not.");
+            throw new Error(tx("Payment received. Pro will appear within a minute; reopen the app if it does not."));
         }
         const upgraded = { ...user, plan: "Pro", stripeCheckoutSession: sessionId };
         setDb((d) => ({ ...d, users: d.users.map((x) => x.id === user.id ? { ...x, plan: "Pro", stripeCheckoutSession: sessionId } : x) }));
         setUser(upgraded);
         if (!cloudConfigured) localStorage.setItem("dc-user", JSON.stringify(upgraded));
         setPage("settings");
-        setToast("Payment confirmed. DataChat Pro is now active.");
+        setToast(tx("Payment confirmed. DataChat Pro is now active."));
       })
       .catch((error) => setToast(error.message))
       .finally(() => window.history.replaceState({}, "", window.location.pathname));
@@ -994,8 +995,8 @@ function App() {
           <Icon name="WifiOff" size={15} />
           <span>
             {online && serverUnreachable === false && offlineView
-              ? "Connecting…"
-              : "Offline. Showing what's saved on this phone; changes and messages send when you're back online."}
+              ? tx("Connecting…")
+              : tx("Offline. Showing what's saved on this phone; changes and messages send when you're back online.")}
           </span>
         </div>
       )}
@@ -1074,13 +1075,13 @@ function App() {
       {receiptAsk && <ReceiptAskModal code={receiptAsk} user={activeUser} setToast={setToast} close={() => setReceiptAsk("")} />}
       {scanReceipt && (
         <QrScanner
-          title="Confirm a payment"
-          hint="Scan the confirmation code on the sender's phone."
+          title={tx("Confirm a payment")}
+          hint={tx("Scan the confirmation code on the sender's phone.")}
           close={() => setScanReceipt(false)}
           onResult={(text) => {
             setScanReceipt(false);
             if (/^DCR1:/i.test(text.trim())) setReceiptAsk(text.trim());
-            else setToast(/^DCR2:/i.test(text.trim()) ? "That's an answer code. The sender scans it from their transaction." : "That isn't a DataChat payment confirmation code.");
+            else setToast(/^DCR2:/i.test(text.trim()) ? tx("That's an answer code. The sender scans it from their transaction.") : tx("That isn't a DataChat payment confirmation code."));
           }}
         />
       )}
@@ -1111,23 +1112,23 @@ function Auth({ db, save, login }) {
   const slides = [
     {
       image: "/assets/welcome-community.png",
-      eyebrow: "CONNECTED COMMUNITY",
-      title: "Talk, transfer and stay close.",
-      text: "Find trusted people, chat privately, and keep every financial conversation connected to a clear record.",
+      eyebrow: tx("CONNECTED COMMUNITY"),
+      title: tx("Talk, transfer and stay close."),
+      text: tx("Find trusted people, chat privately, and keep every financial conversation connected to a clear record."),
       icon: "MessagesSquare",
     },
     {
       image: "/assets/welcome-verify.png",
-      eyebrow: "SAFE CASH HANDOFF",
-      title: "Verify the right receiver.",
-      text: "Receiver-bound QR and text codes reduce mistakes before cash is released.",
+      eyebrow: tx("SAFE CASH HANDOFF"),
+      title: tx("Verify the right receiver."),
+      text: tx("Receiver-bound QR and text codes reduce mistakes before cash is released."),
       icon: "ScanQrCode",
     },
     {
       image: "/assets/datachat-transfer-ad.png",
-      eyebrow: "CLEAR FINANCIAL RECORDS",
-      title: "One place for every transfer.",
-      text: "Create transactions, approve pending orders, import or export CSV files, and understand your activity.",
+      eyebrow: tx("CLEAR FINANCIAL RECORDS"),
+      title: tx("One place for every transfer."),
+      text: tx("Create transactions, approve pending orders, import or export CSV files, and understand your activity."),
       icon: "ChartNoAxesCombined",
     },
   ];
@@ -1191,7 +1192,7 @@ function Auth({ db, save, login }) {
         const confirm = String(f.get("confirmNewPassword") ?? f.get("confirmPassword") ?? "");
         const problem = passwordProblem(value, email);
         if (problem) throw new Error(problem);
-        if (value !== confirm) throw new Error("The two passwords don't match.");
+        if (value !== confirm) throw new Error(tx("The two passwords don't match."));
         return value;
       };
       try {
@@ -1215,7 +1216,7 @@ function Auth({ db, save, login }) {
         // Sign-up, sign-in with a code, and "forgot password" all start with a code.
         let chosenPassword;
         if (mode === "register") {
-          if (f.get("agreement") !== "on") throw new Error("You must accept the User Access & Privacy Agreement.");
+          if (f.get("agreement") !== "on") throw new Error(tx("You must accept the User Access & Privacy Agreement."));
           chosenPassword = newPassword();
         }
         const profile =
@@ -1245,17 +1246,17 @@ function Auth({ db, save, login }) {
             x.email === f.get("username")) &&
           x.password === password,
       );
-      if (!u) return setErr("Email or password is incorrect.");
+      if (!u) return setErr(tx("Email or password is incorrect."));
       if (u.status === "suspended")
-        return setErr("This account is suspended. Contact support.");
+        return setErr(tx("This account is suspended. Contact support."));
       if (u.status === "pending")
-        return setErr("This account is waiting for administrator approval.");
+        return setErr(tx("This account is waiting for administrator approval."));
       login(u);
     } else {
       if (db.users.some((x) => x.email === email))
-        return setErr("An account already exists for this email.");
+        return setErr(tx("An account already exists for this email."));
       if (f.get("agreement") !== "on")
-        return setErr("You must accept the User Access & Privacy Agreement.");
+        return setErr(tx("You must accept the User Access & Privacy Agreement."));
       const u = {
         id: uid("user"),
         name: f.get("name"),
@@ -1287,13 +1288,13 @@ function Auth({ db, save, login }) {
         <div className="welcome-top">
           <div className="brand">
             <div className="logo">
-              <img src="/assets/datachat-logo.png" alt="DataChat" />
+              <img src="/assets/datachat-logo.png" alt={tx("DataChat")} />
             </div>
-            <b>DataChat</b>
+            <b>{tx("DataChat")}</b>
           </div>
           <span>
             <Icon name="ShieldCheck" />
-            Private financial community
+           {tx("Private financial community")}
           </span>
         </div>
         <div className="welcome-copy" key={slide}>
@@ -1303,11 +1304,11 @@ function Auth({ db, save, login }) {
           <p className="eyebrow">{item.eyebrow}</p>
           <h1>{item.title}</h1>
           <p>{item.text}</p>
-          <div className="story-dots" aria-label="Welcome slides">
+          <div className="story-dots" aria-label={tx("Welcome slides")}>
             {slides.map((x, i) => (
               <button
                 key={x.title}
-                aria-label={`Show slide ${i + 1}`}
+                aria-label={tx("Show slide {0}", i + 1)}
                 className={i === slide ? "on" : ""}
                 onClick={() => setSlide(i)}
               />
@@ -1316,16 +1317,16 @@ function Auth({ db, save, login }) {
         </div>
         <div className="welcome-proof">
           <span>
-            <b>Private</b>
-            <small>User-isolated records</small>
+            <b>{tx("Private")}</b>
+            <small>{tx("User-isolated records")}</small>
           </span>
           <span>
-            <b>Safer</b>
-            <small>Report and block controls</small>
+            <b>{tx("Safer")}</b>
+            <small>{tx("Report and block controls")}</small>
           </span>
           <span>
-            <b>Portable</b>
-            <small>CSV import and export</small>
+            <b>{tx("Portable")}</b>
+            <small>{tx("CSV import and export")}</small>
           </span>
         </div>
       </section>
@@ -1333,72 +1334,72 @@ function Auth({ db, save, login }) {
         <form className="auth-card" onSubmit={submit}>
           <p className="eyebrow">
             {pwOffer
-              ? "ONE MORE STEP"
+              ? tx("ONE MORE STEP")
               : mode === "forgot"
-                ? "ACCOUNT RECOVERY"
+                ? tx("ACCOUNT RECOVERY")
                 : mode === "login" || mode === "code"
-                  ? "WELCOME BACK"
+                  ? tx("WELCOME BACK")
                   : mode === "recover"
-                    ? "ONE-TIME ACCOUNT UPGRADE"
-                    : "JOIN DATACHAT"}
+                    ? tx("ONE-TIME ACCOUNT UPGRADE")
+                    : tx("JOIN DATACHAT")}
           </p>
           <h2>
             {pwOffer
-              ? "Set a password"
+              ? tx("Set a password")
               : mode === "forgot"
-                ? "Reset your password"
+                ? tx("Reset your password")
                 : mode === "login" || mode === "code"
-                  ? "Sign in to your workspace"
+                  ? tx("Sign in to your workspace")
                   : mode === "recover"
-                    ? "Set your username and password"
-                    : "Create your private workspace"}
+                    ? tx("Set your username and password")
+                    : tx("Create your private workspace")}
           </h2>
           <p>
             {pwOffer
-              ? "Next time, sign in with your email and this password. No code needed."
+              ? tx("Next time, sign in with your email and this password. No code needed.")
               : mode === "forgot"
                 ? otpStep
-                  ? "Enter the code we emailed you and choose a new password. Your other devices will be signed out."
-                  : "We'll email you a code to prove it's you. Then you choose a new password."
+                  ? tx("Enter the code we emailed you and choose a new password. Your other devices will be signed out.")
+                  : tx("We'll email you a code to prove it's you. Then you choose a new password.")
                 : mode === "code"
-                  ? "We'll email you an 8-digit code instead of using your password."
+                  ? tx("We'll email you an 8-digit code instead of using your password.")
                   : mode === "login"
-                    ? "Continue your conversations and financial records."
+                    ? tx("Continue your conversations and financial records.")
                     : mode === "recover"
-                      ? "For accounts created with the old OTP-only login. This confirmation is required once."
-                      : "Choose a password. We'll email one code to confirm the address is yours."}
+                      ? tx("For accounts created with the old OTP-only login. This confirmation is required once.")
+                      : tx("Choose a password. We'll email one code to confirm the address is yours.")}
           </p>
           {mode === "register" && !otpStep && (
             <>
               <label>
-                Full name
-                <input name="name" required placeholder="Your full name" />
+               {tx("Full name")}
+                <input name="name" required placeholder={tx("Your full name")} />
               </label>
               <label>
-                Phone number
+               {tx("Phone number")}
                 <PhoneInput name="phone" required />
               </label>
               <label>
-                Username
-                <input name="username" required autoComplete="username" pattern="[A-Za-z0-9._\-]{3,24}" placeholder="Choose a username" />
+               {tx("Username")}
+                <input name="username" required autoComplete="username" pattern="[A-Za-z0-9._\-]{3,24}" placeholder={tx("Choose a username")} />
               </label>
             </>
           )}
           {!cloudConfigured && mode === "login" && !otpStep && <label>
-            Username
-            <input name="username" required autoComplete="username" pattern="[A-Za-z0-9._\-]{3,24}" placeholder={mode === "recover" ? "Choose a username" : "Your username"} />
+           {tx("Username")}
+            <input name="username" required autoComplete="username" pattern="[A-Za-z0-9._\-]{3,24}" placeholder={mode === "recover" ? tx("Choose a username") : tx("Your username")} />
           </label>}
           {(mode === "register" || (cloudConfigured && ["login", "code", "forgot"].includes(mode))) && !otpStep && !pwOffer && <label>
-            Email address
+           {tx("Email address")}
             <input name="email" type="email" required autoComplete="email" placeholder="you@example.com" defaultValue={mode === "login" ? rememberedEmail() : undefined} />
           </label>}
           {mode === "register" && !otpStep && (
             <label className="check-row agreement-check">
               <input type="checkbox" name="agreement" required />
               <span>
-                I have read and accept the{" "}
+               {tx("I have read and accept the")}{" "}
                 <button type="button" onClick={() => setAgreementOpen(true)}>
-                  User Access & Privacy Agreement
+                 {tx("User Access & Privacy Agreement")}
                 </button>
                 .
               </span>
@@ -1407,79 +1408,79 @@ function Auth({ db, save, login }) {
           {(pwOffer || otpStep?.mode === "forgot") && (
             <div className="new-password-fields">
               <label>
-                New password
-                <span className="password-field"><input name="newPassword" type={showPassword ? "text" : "password"} required minLength="8" maxLength="128" autoComplete="new-password" placeholder="At least 8 characters" /><button type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword((value) => !value)}><Icon name={showPassword ? "EyeOff" : "Eye"} /></button></span>
+               {tx("New password")}
+                <span className="password-field"><input name="newPassword" type={showPassword ? "text" : "password"} required minLength="8" maxLength="128" autoComplete="new-password" placeholder={tx("At least 8 characters")} /><button type="button" aria-label={showPassword ? tx("Hide password") : tx("Show password")} onClick={() => setShowPassword((value) => !value)}><Icon name={showPassword ? "EyeOff" : "Eye"} /></button></span>
               </label>
               <label>
-                Repeat new password
-                <input name="confirmNewPassword" type={showPassword ? "text" : "password"} required minLength="8" maxLength="128" autoComplete="new-password" placeholder="Type it again" />
+               {tx("Repeat new password")}
+                <input name="confirmNewPassword" type={showPassword ? "text" : "password"} required minLength="8" maxLength="128" autoComplete="new-password" placeholder={tx("Type it again")} />
               </label>
             </div>
           )}
           {pwOffer ? null : otpStep ? (
             <div className="otp-field-group"><label>
-              Sign-in code
-              <input name="otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" minLength="8" maxLength="8" required autoFocus placeholder="Enter 8 digits" />
-              <small>Enter the eight-digit code sent to {otpStep.email}.</small>
-            </label><button type="button" className="secondary resend-otp" disabled={resendIn > 0 || busy} onClick={resendOtp}><Icon name="RefreshCw" />{resendIn > 0 ? `Resend code in ${resendIn}s` : "Resend code"}</button></div>
+             {tx("Sign-in code")}
+              <input name="otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" minLength="8" maxLength="8" required autoFocus placeholder={tx("Enter 8 digits")} />
+              <small>{tx("Enter the eight-digit code sent to")} {otpStep.email}.</small>
+            </label><button type="button" className="secondary resend-otp" disabled={resendIn > 0 || busy} onClick={resendOtp}><Icon name="RefreshCw" />{resendIn > 0 ? tx("Resend code in {0}s", resendIn) : tx("Resend code")}</button></div>
           ) : pwOffer || (cloudConfigured && !["login", "register"].includes(mode)) ? null : (
             <>
             <label>
-              Password
-              <span className="password-field"><input name="password" type={showPassword ? "text" : "password"} required minLength={mode === "login" ? 6 : 8} autoComplete={mode === "login" ? "current-password" : "new-password"} placeholder={mode === "login" ? "Your password" : "At least 8 characters"} /><button type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword((value) => !value)}><Icon name={showPassword ? "EyeOff" : "Eye"} /></button></span>
+             {tx("Password")}
+              <span className="password-field"><input name="password" type={showPassword ? "text" : "password"} required minLength={mode === "login" ? 6 : 8} autoComplete={mode === "login" ? "current-password" : "new-password"} placeholder={mode === "login" ? tx("Your password") : tx("At least 8 characters")} /><button type="button" aria-label={showPassword ? tx("Hide password") : tx("Show password")} onClick={() => setShowPassword((value) => !value)}><Icon name={showPassword ? "EyeOff" : "Eye"} /></button></span>
             </label>
             {mode !== "login" && <label>
-              Confirm password
-              <input name="confirmPassword" type={showPassword ? "text" : "password"} required minLength="8" autoComplete="new-password" placeholder="Repeat your password" />
+             {tx("Confirm password")}
+              <input name="confirmPassword" type={showPassword ? "text" : "password"} required minLength="8" autoComplete="new-password" placeholder={tx("Repeat your password")} />
             </label>}
             </>
           )}
           {err && <div className="error">{err}</div>}
           <button className="primary" type="submit" disabled={busy}>
             {busy
-              ? "Please wait…"
+              ? tx("Please wait…")
               : pwOffer
-                ? "Save password"
+                ? tx("Save password")
                 : otpStep
                   ? otpStep.mode === "forgot"
-                    ? "Reset password and sign in"
-                    : "Confirm and continue"
+                    ? tx("Reset password and sign in")
+                    : tx("Confirm and continue")
                   : mode === "login"
-                    ? "Sign in"
+                    ? tx("Sign in")
                     : mode === "forgot"
-                      ? "Email me a reset code"
+                      ? tx("Email me a reset code")
                       : mode === "code"
-                        ? "Email me a sign-in code"
+                        ? tx("Email me a sign-in code")
                         : cloudConfigured
-                          ? "Create account"
-                          : "Create free account"}
+                          ? tx("Create account")
+                          : tx("Create free account")}
             <Icon name="ArrowRight" />
           </button>
           {cloudConfigured && fingerprintReady && mode === "login" && !otpStep && !pwOffer && (
             <button type="button" className="secondary fingerprint-signin" disabled={busy} onClick={(e) => fingerprintSignIn(e.currentTarget.form?.elements?.email?.value)}>
               <Icon name="Fingerprint" />
-              Sign in with fingerprint or face
+             {tx("Sign in with fingerprint or face")}
             </button>
           )}
           {pwOffer ? (
             <button type="button" className="link" disabled={busy} onClick={() => (announceSignIn(), loadCloudDb(pwOffer.user).then(({ cloudDb }) => login(cloudDb.users[0])).catch((e) => setErr(e.message)))}>
-              Skip for now
+             {tx("Skip for now")}
             </button>
           ) : (
             <div className="auth-links">
               {cloudConfigured && mode === "login" && !otpStep && (
                 <div className="auth-links-row">
                   <button type="button" className="link" onClick={() => (setMode("forgot"), setErr(""))}>
-                    Forgot password?
+                   {tx("Forgot password?")}
                   </button>
                   <span aria-hidden="true">·</span>
                   <button type="button" className="link" onClick={() => (setMode("code"), setErr(""))}>
-                    Use an email code
+                   {tx("Use an email code")}
                   </button>
                 </div>
               )}
               <p className="auth-switch">
-                {mode === "login" ? "New to DataChat?" : "Already have an account?"}{" "}
+                {mode === "login" ? tx("New to DataChat?") : tx("Already have an account?")}{" "}
                 <button
                   type="button"
                   className="link"
@@ -1490,7 +1491,7 @@ function Auth({ db, save, login }) {
                     setErr("");
                   }}
                 >
-                  {mode === "login" ? "Create an account" : "Sign in"}
+                  {mode === "login" ? tx("Create an account") : tx("Sign in")}
                 </button>
               </p>
             </div>
@@ -1503,14 +1504,14 @@ function Auth({ db, save, login }) {
               rel="noreferrer"
             >
               <Icon name="CreditCard" />
-              Pay online to request an access code
+             {tx("Pay online to request an access code")}
             </a>
           )}
           <small className="auth-legal">
             <Icon name="LockKeyhole" />
-            By continuing, you agree to use DataChat lawfully and protect other
-            members' privacy.
+           {tx("By continuing, you agree to use DataChat lawfully and protect other members' privacy.")}
           </small>
+          <LanguagePicker />
         </form>
       </section>
       {agreementOpen && (
@@ -1527,23 +1528,23 @@ function Onboarding({ user, close }) {
   const steps = [
     {
       icon: "Sparkles",
-      title: `Welcome, ${user.name.split(" ")[0]}`,
-      text: "This is your private DataChat workspace. Your contacts, messages, and records are separated from every other account.",
+      title: tx("Welcome, {0}", user.name.split(" ")[0]),
+      text: tx("This is your private DataChat workspace. Your contacts, messages, and records are separated from every other account."),
     },
     {
       icon: "MessagesSquare",
-      title: "Connect with people",
-      text: "Use the Community portal to discover members, add a trusted contact, and begin a conversation.",
+      title: tx("Connect with people"),
+      text: tx("Use the Community portal to discover members, add a trusted contact, and begin a conversation."),
     },
     {
       icon: "ShieldCheck",
-      title: "Verify before cash release",
-      text: "Generate a receiver-bound claim code for each transfer. Validate the complete QR or text code—not only the six digits.",
+      title: tx("Verify before cash release"),
+      text: tx("Generate a receiver-bound claim code for each transfer. Validate the complete QR or text code—not only the six digits."),
     },
     {
       icon: "Flag",
-      title: "Keep the community safe",
-      text: "Every chat includes report and block controls. Reports save the reason and recent conversation context for review.",
+      title: tx("Keep the community safe"),
+      text: tx("Every chat includes report and block controls. Reports save the reason and recent conversation context for review."),
     },
   ];
   const item = steps[step];
@@ -1551,7 +1552,7 @@ function Onboarding({ user, close }) {
     <div className="scrim onboarding-scrim">
       <section className="onboarding" role="dialog" aria-modal="true">
         <button className="skip" onClick={close}>
-          Skip tour
+         {tx("Skip tour")}
         </button>
         <div className="onboard-visual">
           <div className="onboard-rings">
@@ -1562,7 +1563,7 @@ function Onboarding({ user, close }) {
         </div>
         <div className="onboard-copy">
           <p className="eyebrow">
-            GETTING STARTED · {step + 1} OF {steps.length}
+           {tx("GETTING STARTED ·")} {step + 1} {tx("OF")} {steps.length}
           </p>
           <h2>{item.title}</h2>
           <p>{item.text}</p>
@@ -1578,7 +1579,7 @@ function Onboarding({ user, close }) {
               onClick={() => setStep(step - 1)}
             >
               <Icon name="ArrowLeft" />
-              Back
+             {tx("Back")}
             </button>
             <button
               className="primary"
@@ -1586,7 +1587,7 @@ function Onboarding({ user, close }) {
                 step === steps.length - 1 ? close() : setStep(step + 1)
               }
             >
-              {step === steps.length - 1 ? "Open DataChat" : "Continue"}
+              {step === steps.length - 1 ? tx("Open DataChat") : tx("Continue")}
               <Icon name={step === steps.length - 1 ? "Check" : "ArrowRight"} />
             </button>
           </div>
@@ -1597,67 +1598,48 @@ function Onboarding({ user, close }) {
 }
 function AccessAgreement({ close, config }) {
   return (
-    <Modal title="User Access & Privacy Agreement" close={close} wide>
+    <Modal title={tx("User Access & Privacy Agreement")} close={close} wide>
       <div className="legal access-agreement">
-        <p>Effective July 18, 2026 · Please read before creating an account.</p>
-        <h3>1. Account administration</h3>
+        <p>{tx("Effective July 18, 2026 · Please read before creating an account.")}</p>
+        <h3>{tx("1. Account administration")}</h3>
         <p>
-          DataChat administrators may view account metadata needed to operate
-          access: your name, email address, account status, plan, registration
-          date, access-code history, and support information. Administrators may
-          approve, suspend, or change account access.
+         {tx("DataChat administrators may view account metadata needed to operate access: your name, email address, account status, plan, registration date, access-code history, and support information. Administrators may approve, suspend, or change account access.")}
         </p>
-        <h3>2. Private workspace content</h3>
+        <h3>{tx("2. Private workspace content")}</h3>
         <p>
-          Administrators are not authorized through the admin dashboard to read
-          your messages, contacts, financial records, transaction security keys,
-          or backup contents. Those remain private to the signed-in user
-          account. Production deployment must enforce this boundary on the
-          server, not only in the interface.
+         {tx("Administrators are not authorized through the admin dashboard to read your messages, contacts, financial records, transaction security keys, or backup contents. Those remain private to the signed-in user account. Production deployment must enforce this boundary on the server, not only in the interface.")}
         </p>
-        <h3>3. Payments and access codes</h3>
+        <h3>{tx("3. Payments and access codes")}</h3>
         <p>
-          Online payments may use the payment link configured by the
-          administrator. For approved cash payments, an administrator may issue
-          a random one-time code. Codes can be redeemed once, may expire, and
-          must not be purchased from an unauthorized person.
+         {tx("Online payments may use the payment link configured by the administrator. For approved cash payments, an administrator may issue a random one-time code. Codes can be redeemed once, may expire, and must not be purchased from an unauthorized person.")}
         </p>
-        <h3>4. Backups</h3>
+        <h3>{tx("4. Backups")}</h3>
         <p>
-          You are responsible for keeping a recovery password and backup copy
-          safe. Encrypted backups can be downloaded to your phone or shared
-          through supported device apps such as Drive or Gmail. DataChat cannot
-          recover a forgotten backup password.
+         {tx("You are responsible for keeping a recovery password and backup copy safe. Encrypted backups can be downloaded to your phone or shared through supported device apps such as Drive or Gmail. DataChat cannot recover a forgotten backup password.")}
         </p>
-        <h3>5. Financial and community responsibility</h3>
+        <h3>{tx("5. Financial and community responsibility")}</h3>
         <p>
-          DataChat is a communication and recordkeeping tool, not a bank or
-          money transmitter. Verify identities, rates, fees, payment
-          instructions, and legal requirements independently. Fraud, harassment,
-          sanctions evasion, and unlawful activity are prohibited.
+         {tx("DataChat is a communication and recordkeeping tool, not a bank or money transmitter. Verify identities, rates, fees, payment instructions, and legal requirements independently. Fraud, harassment, sanctions evasion, and unlawful activity are prohibited.")}
         </p>
-        <h3>6. Links and consent</h3>
+        <h3>{tx("6. Links and consent")}</h3>
         <p>
-          Repository: {config?.repositoryUrl || "Not configured"}. Payment links
-          and external services have their own terms. By creating an account,
-          you acknowledge this agreement and consent to the limited
-          administrative access described above.
+         {tx("Repository:")} {config?.repositoryUrl || tx("Not configured")}{tx(". Payment links and external services have their own terms. By creating an account, you acknowledge this agreement and consent to the limited administrative access described above.")}
         </p>
         <button className="primary full-btn" onClick={close}>
-          I understand
+         {tx("I understand")}
         </button>
       </div>
     </Modal>
   );
 }
 const nav = [
-  ["admin", "ShieldCheck", "Admin"],
-  ["home", "MessagesSquare", "Messages"],
-  ["portal", "UsersRound", "Community"],
-  ["rates", "BadgeDollarSign", "Rates"],
-  ["records", "TableProperties", "Transactions"],
-  ["reports", "ChartNoAxesCombined", "Reports"],
-  ["settings", "Settings", "Settings"],
+  ["admin", "ShieldCheck", tx("Admin")],
+  ["home", "MessagesSquare", tx("Messages")],
+  ["portal", "UsersRound", tx("Community")],
+  ["rates", "BadgeDollarSign", tx("Rates")],
+  ["records", "TableProperties", tx("Transactions")],
+  ["reports", "ChartNoAxesCombined", tx("Reports")],
+  ["settings", "Settings", tx("Settings")],
 ];
 const ADMIN_DASHBOARD_URL = "https://admin.datachat.harmongt.uk";
 /** Administrators manage DataChat in the separate, locked-down dashboard. */
@@ -1674,14 +1656,14 @@ function PasswordPanel({ user, setToast }) {
     const next = String(f.get("newPassword") || "");
     const problem = passwordProblem(next, user.email);
     if (problem) return setError(problem);
-    if (next !== String(f.get("confirmNewPassword") || "")) return setError("The two passwords don't match.");
+    if (next !== String(f.get("confirmNewPassword") || "")) return setError(tx("The two passwords don't match."));
     setBusy(true);
     setError("");
     try {
       await changeCloudPassword(next, has ? String(f.get("currentPassword") || "") : undefined);
       setHas(true);
       setOpen(false);
-      setToast(has ? "Password changed. Your other devices were signed out." : "Password saved. Next time, sign in without a code.");
+      setToast(has ? tx("Password changed. Your other devices were signed out.") : tx("Password saved. Next time, sign in without a code."));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -1693,12 +1675,12 @@ function PasswordPanel({ user, setToast }) {
       <div className="panel-title">
         <div>
           <h3>
-            <Icon name="KeyRound" size={18} /> Password
+            <Icon name="KeyRound" size={18} /> {tx("Password")}
           </h3>
           <p>
             {has
-              ? "You sign in with your email and password. Forgot it? Use “Forgot password” on the sign-in screen."
-              : "Set a password to sign in without waiting for an email code."}
+              ? tx("You sign in with your email and password. Forgot it? Use “Forgot password” on the sign-in screen.")
+              : tx("Set a password to sign in without waiting for an email code.")}
           </p>
         </div>
       </div>
@@ -1706,36 +1688,36 @@ function PasswordPanel({ user, setToast }) {
         <form className="form password-form" onSubmit={save}>
           {has && (
             <label>
-              Current password
+             {tx("Current password")}
               <input name="currentPassword" type={show ? "text" : "password"} required autoComplete="current-password" />
             </label>
           )}
           <label>
-            New password
-            <input name="newPassword" type={show ? "text" : "password"} required minLength="8" maxLength="128" autoComplete="new-password" placeholder="At least 8 characters" />
+           {tx("New password")}
+            <input name="newPassword" type={show ? "text" : "password"} required minLength="8" maxLength="128" autoComplete="new-password" placeholder={tx("At least 8 characters")} />
           </label>
           <label>
-            Repeat new password
+           {tx("Repeat new password")}
             <input name="confirmNewPassword" type={show ? "text" : "password"} required minLength="8" maxLength="128" autoComplete="new-password" />
           </label>
           <label className="check-row">
             <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} />
-            <span>Show passwords</span>
+            <span>{tx("Show passwords")}</span>
           </label>
           {error && <div className="error" role="alert">{error}</div>}
           <div className="modal-actions">
             <button type="button" className="secondary" onClick={() => (setOpen(false), setError(""))}>
-              Cancel
+             {tx("Cancel")}
             </button>
             <button className="primary" disabled={busy}>
-              {busy ? "Saving…" : "Save password"}
+              {busy ? tx("Saving…") : tx("Save password")}
             </button>
           </div>
         </form>
       ) : (
         <button className="primary" onClick={() => setOpen(true)}>
           <Icon name="KeyRound" />
-          {has ? "Change password" : "Set a password"}
+          {has ? tx("Change password") : tx("Set a password")}
         </button>
       )}
     </section>
@@ -1744,22 +1726,20 @@ function PasswordPanel({ user, setToast }) {
 function AdminDashboardCard() {
   return (
     <div className="page">
-      <Header title="Administration" sub="Members, Pro codes, rate offers, communities and reports" />
+      <Header title={tx("Administration")} sub={tx("Members, Pro codes, rate offers, communities and reports")} />
       <section className="panel admin-dashboard-card">
         <span className="community-icon">
           <Icon name="ShieldCheck" />
         </span>
         <div>
-          <h2>The admin dashboard has its own secure address</h2>
+          <h2>{tx("The admin dashboard has its own secure address")}</h2>
           <p>
-            Approve rate offers, create communities, manage members and Pro codes,
-            and review reports at <b>admin.datachat.harmongt.uk</b>. It asks for a
-            Cloudflare sign-in and a separate admin code.
+           {tx("Approve rate offers, create communities, manage members and Pro codes, and review reports at")} <b>{tx("admin.datachat.harmongt.uk")}</b>{tx(". It asks for a Cloudflare sign-in and a separate admin code.")}
           </p>
         </div>
         <a className="primary" href={ADMIN_DASHBOARD_URL} target="_blank" rel="noopener noreferrer">
           <Icon name="ExternalLink" />
-          Open admin dashboard
+         {tx("Open admin dashboard")}
         </a>
       </section>
     </div>
@@ -1774,9 +1754,9 @@ function Sidebar({ page, setPage, user, unread = 0 }) {
     <aside>
       <div className="brand">
         <div className="logo">
-          <img src="/assets/datachat-logo.png" alt="DataChat" />
+          <img src="/assets/datachat-logo.png" alt={tx("DataChat")} />
         </div>
-        <b>DataChat</b>
+        <b>{tx("DataChat")}</b>
       </div>
       <nav>
         {/* Gold pill that slides to the active page (like the admin dashboard). */}
@@ -1800,7 +1780,7 @@ function Sidebar({ page, setPage, user, unread = 0 }) {
         <UserAvatar person={user} />
         <div>
           <b>{user.name}</b>
-          <small>{user.plan} workspace</small>
+          <small>{user.plan} {tx("workspace")}</small>
         </div>
       </div>
     </aside>
@@ -1818,7 +1798,7 @@ function UserAvatar({ person, large = false }) {
       className={`avatar ${large ? "large" : ""} ${person?.profilePhoto ? "has-photo" : ""}`}
     >
       {person?.profilePhoto ? (
-        <img src={person.profilePhoto} alt={`${person.name} profile`} />
+        <img src={person.profilePhoto} alt={tx("{0} profile", person.name)} />
       ) : (
         initials
       )}
@@ -1868,15 +1848,14 @@ function PremiumGate({ feature, setPage }) {
         <span>
           <Icon name="Crown" size={30} />
         </span>
-        <p className="eyebrow">PRO FEATURE</p>
+        <p className="eyebrow">{tx("PRO FEATURE")}</p>
         <h1>{feature}</h1>
         <p>
-          This area is reserved for Pro workspaces. Redeem a Pro access code or
-          contact the administrator to upgrade.
+         {tx("This area is reserved for Pro workspaces. Redeem a Pro access code or contact the administrator to upgrade.")}
         </p>
         <button className="primary" onClick={() => setPage("settings")}>
           <Icon name="ArrowRight" />
-          Open account settings
+         {tx("Open account settings")}
         </button>
       </section>
     </div>
@@ -1962,13 +1941,13 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
   const [search, setSearch] = useState("");
   const [refresh, setRefresh] = useState(0);
   const marketOptions = {
-    UAE: { currency: "AED", label: "Dubai / UAE" },
-    Ethiopia: { currency: "ETB", label: "Ethiopia" },
-    Eritrea: { currency: "ERN", label: "Eritrea" },
-    USA: { currency: "USD", label: "United States" },
-    UK: { currency: "GBP", label: "United Kingdom" },
-    Europe: { currency: "EUR", label: "Europe" },
-    India: { currency: "INR", label: "India" },
+    UAE: { currency: "AED", label: tx("Dubai / UAE") },
+    Ethiopia: { currency: "ETB", label: tx("Ethiopia") },
+    Eritrea: { currency: "ERN", label: tx("Eritrea") },
+    USA: { currency: "USD", label: tx("United States") },
+    UK: { currency: "GBP", label: tx("United Kingdom") },
+    Europe: { currency: "EUR", label: tx("Europe") },
+    India: { currency: "INR", label: tx("India") },
   };
   useEffect(() => {
     const currency = marketOptions[market].currency.toLowerCase();
@@ -2061,7 +2040,7 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
       .catch((e) => {
         if (e.name !== "AbortError") {
           setError(
-            "Live reference rates could not be loaded. Try again shortly.",
+            tx("Live reference rates could not be loaded. Try again shortly."),
           );
           setLoading(false);
         }
@@ -2077,7 +2056,7 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
   const withdraw = async (offer) => {
     try {
       await withdrawRateOffer(offer.id);
-      setToast("Offer withdrawn");
+      setToast(tx("Offer withdrawn"));
     } catch (e) {
       setToast(e.message);
     }
@@ -2086,7 +2065,7 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
   const messageProvider = (offer) => {
     if (offer.ownerId) {
       // A member's offer: message their real DataChat account.
-      if (offer.ownerId === user.id) return setToast("This is your own offer");
+      if (offer.ownerId === user.id) return setToast(tx("This is your own offer"));
       const contactId = `cloud-${offer.ownerId}`;
       const existing = db.contacts.find((x) => x.owner === user.id && x.remoteUserId === offer.ownerId);
       const message = {
@@ -2119,7 +2098,7 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
         messages: [...d.messages, message],
       }));
       messaging?.queueMessage(offer.ownerId, message);
-      setToast(`Order inquiry sent to ${offer.provider}`);
+      setToast(tx("Order inquiry sent to {0}", offer.provider));
       setPage("home");
       return;
     }
@@ -2157,7 +2136,7 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
         },
       ],
     }));
-    setToast("Order inquiry added to messages");
+    setToast(tx("Order inquiry added to messages"));
     setPage("home");
   };
   const rateEntries = live
@@ -2166,54 +2145,52 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
   return (
     <div className="page rates-page">
       <Header
-        title="Rates marketplace"
-        sub="Compare official reference rates with offers posted by community providers"
+        title={tx("Rates marketplace")}
+        sub={tx("Compare official reference rates with offers posted by community providers")}
         actions={
           <button
             className="primary"
             onClick={() =>
               user.plan === "Pro"
                 ? setAdd(true)
-                : setToast("Publishing rates is a Pro feature")
+                : setToast(tx("Publishing rates is a Pro feature"))
             }
           >
             <Icon name="Plus" />
-            List your rate
+           {tx("List your rate")}
           </button>
         }
       />
       <div className="section-heading rates-toolbar">
         <div>
-          <h2>Reference exchange rates</h2>
+          <h2>{tx("Reference exchange rates")}</h2>
           <p>
-            1 {base} equals the values below · official-provider data{live?.date ? `, ${live.date}` : ""}. Contact a
-            provider to confirm the rate, fees and timing.
+            1 {base} {tx("equals the values below · official-provider data")}{live?.date ? `, ${live.date}` : ""}{tx(". Contact a provider to confirm the rate, fees and timing.")}
           </p>
         </div>
         <div className="rates-controls">
           <span className="live-pill">
             <i />
-            {loading ? "Updating" : "Latest"}
+            {loading ? tx("Updating") : tx("Latest")}
           </span>
-          <Select value={base} onChange={(e) => setBase(e.target.value)} aria-label="Base currency">
-            <option>USD</option>
-            <option>EUR</option>
-            <option>GBP</option>
+          <Select value={base} onChange={(e) => setBase(e.target.value)} aria-label={tx("Base currency")}>
+            <option value="USD">{tx("USD")}</option>
+            <option value="EUR">{tx("EUR")}</option>
+            <option value="GBP">{tx("GBP")}</option>
           </Select>
         </div>
       </div>
       <section className="asset-market panel">
         <div className="asset-market-head">
           <div>
-            <span className="eyebrow">METALS & CRYPTO</span>
-            <h2>Global spot reference</h2>
+            <span className="eyebrow">{tx("METALS & CRYPTO")}</span>
+            <h2>{tx("Global spot reference")}</h2>
             <p>
-              Select a market currency. Dubai selection displays global spot
-              converted to AED, not a local jewellery retail quote.
+             {tx("Select a market currency. Dubai selection displays global spot converted to AED, not a local jewellery retail quote.")}
             </p>
           </div>
           <label>
-            Market / country
+           {tx("Market / country")}
             <Select value={market} onChange={(e) => setMarket(e.target.value)}>
               {Object.entries(marketOptions).map(([key, x]) => (
                 <option key={key} value={key}>
@@ -2233,7 +2210,7 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
           <div>
             <h3>
               <Icon name="Gem" />
-              Precious metals
+             {tx("Precious metals")}
             </h3>
             {assets.loading ? (
               <div className="rate-skeleton" />
@@ -2243,7 +2220,7 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
                   <span>
                     <b>{x.name}</b>
                     <small>
-                      {x.symbol} · per {x.unit}
+                      {x.symbol} {tx("· per")} {x.unit}
                     </small>
                   </span>
                   <strong>
@@ -2260,7 +2237,7 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
           <div>
             <h3>
               <Icon name="Bitcoin" />
-              Cryptocurrencies
+             {tx("Cryptocurrencies")}
             </h3>
             {assets.loading ? (
               <div className="rate-skeleton" />
@@ -2289,15 +2266,14 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
           </div>
         </div>
         <footer>
-          Sources: Gold API (XAU/XAG), CoinGecko global averages, and
-          Frankfurter currency conversion. Reference only.
+         {tx("Sources: Gold API (XAU/XAG), CoinGecko global averages, and Frankfurter currency conversion. Reference only.")}
         </footer>
       </section>
       {error && (
         <div className="error rate-error" role="alert">
           <Icon name="CircleAlert" />
           {error}
-          <button onClick={() => setRefresh((x) => x + 1)}>Retry</button>
+          <button onClick={() => setRefresh((x) => x + 1)}>{tx("Retry")}</button>
         </div>
       )}
       <div className="reference-grid" aria-live="polite">
@@ -2313,17 +2289,16 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
                     maximumFractionDigits: 5,
                   })}
                 </b>
-                <small>per 1 {base}</small>
+                <small>{tx("per 1")} {base}</small>
               </article>
             ))}
       </div>
       <div className="market-head">
         <div>
-          <span className="eyebrow">COMMUNITY MARKETPLACE</span>
-          <h2>Provider offers</h2>
+          <span className="eyebrow">{tx("COMMUNITY MARKETPLACE")}</span>
+          <h2>{tx("Provider offers")}</h2>
           <p>
-            Rates and terms posted by members. Verify identity and terms before
-            ordering.
+           {tx("Rates and terms posted by members. Verify identity and terms before ordering.")}
           </p>
         </div>
         <div className="search">
@@ -2331,7 +2306,7 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search currency, provider or instrument"
+            placeholder={tx("Search currency, provider or instrument")}
           />
         </div>
       </div>
@@ -2339,8 +2314,8 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
       {cloudConfigured && remoteOffers && !visible.length && (
         <div className="empty-offers">
           <Icon name="Store" />
-          <b>No approved offers yet</b>
-          <small>Post your rate. It appears for everyone once an administrator approves it.</small>
+          <b>{tx("No approved offers yet")}</b>
+          <small>{tx("Post your rate. It appears for everyone once an administrator approves it.")}</small>
         </div>
       )}
       <div className="offer-list">
@@ -2367,14 +2342,14 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
               </div>
               {offer.mine ? (
                 <small className={`user-posted offer-status ${offer.status}`}>
-                  {offer.status === "pending" ? "Waiting for approval" : offer.status === "rejected" ? "Not approved" : "Your offer · live"}
+                  {offer.status === "pending" ? tx("Waiting for approval") : offer.status === "rejected" ? tx("Not approved") : tx("Your offer · live")}
                 </small>
               ) : (
-                <small className="user-posted">{offer.verified ? "Approved provider" : "User posted"}</small>
+                <small className="user-posted">{offer.verified ? tx("Approved provider") : tx("User posted")}</small>
               )}
             </div>
             <div className="offer-pair">
-              <span>{offer.side}</span>
+              <span>{tx(offer.side)}</span>
               <b>
                 {offer.fromCurrency} <Icon name="ArrowRight" size={16} />{" "}
                 {offer.toCurrency}
@@ -2384,24 +2359,24 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
             <div className="offer-terms">
               <span>
                 <Icon name="Landmark" />
-                {offer.instrument}
+                {tx(offer.instrument)}
               </span>
               <span>
                 <Icon name="MoveHorizontal" />
                 {offer.min}–{offer.max} {offer.fromCurrency}
               </span>
               <p>{offer.note}</p>
-              {offer.mine && offer.status === "rejected" && offer.adminNote && <p className="offer-admin-note">Reason: {offer.adminNote}</p>}
+              {offer.mine && offer.status === "rejected" && offer.adminNote && <p className="offer-admin-note">{tx("Reason:")} {offer.adminNote}</p>}
             </div>
             {offer.mine ? (
               <button className="secondary" onClick={() => withdraw(offer)}>
                 <Icon name="Undo2" />
-                Withdraw offer
+               {tx("Withdraw offer")}
               </button>
             ) : (
               <button className="primary" onClick={() => messageProvider(offer)}>
                 <Icon name="MessageCircle" />
-                Message & place order
+               {tx("Message & place order")}
               </button>
             )}
           </article>
@@ -2410,12 +2385,9 @@ function RatesMarketplace({ db, save, user, setToast, setPage, messaging }) {
       <div className="rate-disclaimer">
         <Icon name="ShieldAlert" />
         <div>
-          <b>Reference rates are not guaranteed transaction prices</b>
+          <b>{tx("Reference rates are not guaranteed transaction prices")}</b>
           <p>
-            Rates can change and community offers are submitted by users.
-            DataChat does not hold funds or guarantee a provider. Confirm
-            identity, fees, final payout, timing, and local legal requirements
-            before sending money.
+           {tx("Rates can change and community offers are submitted by users. DataChat does not hold funds or guarantee a provider. Confirm identity, fees, final payout, timing, and local legal requirements before sending money.")}
           </p>
         </div>
       </div>
@@ -2442,7 +2414,7 @@ function RateOfferModal({ user, save, close, setToast, onPosted }) {
       setError("");
       try {
         await postRateOffer({ ...f, rate: +f.rate, min: +f.min, max: +f.max });
-        setToast("Sent for approval. Everyone sees it once an administrator approves it.");
+        setToast(tx("Sent for approval. Everyone sees it once an administrator approves it."));
         onPosted?.();
         close();
       } catch (err) {
@@ -2463,50 +2435,50 @@ function RateOfferModal({ user, save, close, setToast, onPosted }) {
       createdAt: new Date().toISOString(),
     };
     save((d) => ({ ...d, rateOffers: [...(d.rateOffers || []), offer] }));
-    setToast("Your market rate was published");
+    setToast(tx("Your market rate was published"));
     close();
   };
   const currencies = useCurrencyCodes(true);
   return (
-    <Modal title="Publish a market rate" close={close} wide>
+    <Modal title={tx("Publish a market rate")} close={close} wide>
       <form className="form grid rate-form" onSubmit={submit}>
         <div className="full premium-note">
           <Icon name="Crown" />
           <div>
-            <b>Pro marketplace listing</b>
+            <b>{tx("Pro marketplace listing")}</b>
             <small>
               {cloudConfigured
-                ? "An administrator reviews your offer first. Once approved, signed-in members see your contact details and terms for 30 days."
-                : "Your contact information and terms will be visible to signed-in members."}
+                ? tx("An administrator reviews your offer first. Once approved, signed-in members see your contact details and terms for 30 days.")
+                : tx("Your contact information and terms will be visible to signed-in members.")}
             </small>
           </div>
         </div>
         <label>
-          Provider or display name
+         {tx("Provider or display name")}
           <input name="provider" required defaultValue={user.name} />
         </label>
         <label>
-          Contact information
+         {tx("Contact information")}
           <input
             name="contact"
             required
-            placeholder="Phone, email or @username"
+            placeholder={tx("Phone, email or @username")}
           />
         </label>
         <label>
-          Location
-          <input name="location" required placeholder="City, country" />
+         {tx("Location")}
+          <input name="location" required placeholder={tx("City, country")} />
         </label>
         <label>
-          Offer type
+         {tx("Offer type")}
           <Select name="side">
-            <option>Sell</option>
-            <option>Buy</option>
-            <option>Exchange</option>
+            <option value="Sell">{tx("Sell")}</option>
+            <option value="Buy">{tx("Buy")}</option>
+            <option value="Exchange">{tx("Exchange")}</option>
           </Select>
         </label>
         <label>
-          From currency
+         {tx("From currency")}
           <Select name="fromCurrency">
             {currencies.map((x) => (
               <option key={x}>{x}</option>
@@ -2514,7 +2486,7 @@ function RateOfferModal({ user, save, close, setToast, onPosted }) {
           </Select>
         </label>
         <label>
-          To currency
+         {tx("To currency")}
           <Select name="toCurrency" defaultValue="ETB">
             {currencies.map((x) => (
               <option key={x}>{x}</option>
@@ -2522,7 +2494,7 @@ function RateOfferModal({ user, save, close, setToast, onPosted }) {
           </Select>
         </label>
         <label>
-          Rate
+         {tx("Rate")}
           <input
             name="rate"
             type="number"
@@ -2533,48 +2505,47 @@ function RateOfferModal({ user, save, close, setToast, onPosted }) {
           />
         </label>
         <label>
-          Minimum amount
+         {tx("Minimum amount")}
           <input name="min" type="number" min="0" required />
         </label>
         <label>
-          Maximum amount
+         {tx("Maximum amount")}
           <input name="max" type="number" min="0" required />
         </label>
         <label>
-          Financial instrument
+         {tx("Financial instrument")}
           <Select name="instrument">
-            <option>Bank transfer</option>
-            <option>Cash pickup</option>
-            <option>Mobile money</option>
-            <option>Debit or credit card</option>
-            <option>Digital wallet</option>
-            <option>Stablecoin settlement</option>
-            <option>Other</option>
+            <option value="Bank transfer">{tx("Bank transfer")}</option>
+            <option value="Cash pickup">{tx("Cash pickup")}</option>
+            <option value="Mobile money">{tx("Mobile money")}</option>
+            <option value="Debit or credit card">{tx("Debit or credit card")}</option>
+            <option value="Digital wallet">{tx("Digital wallet")}</option>
+            <option value="Stablecoin settlement">{tx("Stablecoin settlement")}</option>
+            <option value="Other">{tx("Other")}</option>
           </Select>
         </label>
         <label className="full">
-          Terms and notes
+         {tx("Terms and notes")}
           <textarea
             name="note"
             required
-            placeholder="Fees, availability, settlement timing and identification requirements."
+            placeholder={tx("Fees, availability, settlement timing and identification requirements.")}
           />
         </label>
         <div className="full listing-consent">
           <Icon name="Info" />
           <span>
-            I confirm this information is accurate and understand that members
-            will contact me directly to confirm an order.
+           {tx("I confirm this information is accurate and understand that members will contact me directly to confirm an order.")}
           </span>
         </div>
         <div className="full modal-actions">
           <button type="button" className="secondary" onClick={close}>
-            Cancel
+           {tx("Cancel")}
           </button>
           {error && <div className="error full" role="alert">{error}</div>}
           <button className="primary" disabled={sending}>
             <Icon name="Send" />
-            {cloudConfigured ? (sending ? "Sending…" : "Send for approval") : "Publish rate"}
+            {cloudConfigured ? (sending ? tx("Sending…") : tx("Send for approval")) : tx("Publish rate")}
           </button>
         </div>
       </form>
@@ -2609,21 +2580,21 @@ function Portal({ db, save, user, setToast, setPage }) {
   );
   return (
     <div className="page portal-page">
-      <Header title="Community" sub="Groups you can join, and the people you've added." />
-      <div className="seg-tabs" role="tablist" aria-label="Community">
+      <Header title={tx("Community")} sub={tx("Groups you can join, and the people you've added.")} />
+      <div className="seg-tabs" role="tablist" aria-label={tx("Community")}>
         <button type="button" role="tab" aria-selected={tab === "groups"} className={tab === "groups" ? "active" : ""} onClick={() => setTab("groups")}>
           <Icon name="Network" size={16} />
-          Groups
+         {tx("Groups")}
         </button>
         <button type="button" role="tab" aria-selected={tab === "contacts"} className={tab === "contacts" ? "active" : ""} onClick={() => setTab("contacts")}>
           <Icon name="UsersRound" size={16} />
-          Contacts
+         {tx("Contacts")}
           {contacts.length > 0 && <em>{contacts.length}</em>}
         </button>
         {cloudConfigured && (
           <button type="button" role="tab" aria-selected={tab === "credit"} className={tab === "credit" ? "active" : ""} onClick={() => setTab("credit")}>
             <Icon name="Wallet" size={16} />
-            Credit
+           {tx("Credit")}
           </button>
         )}
       </div>
@@ -2640,12 +2611,12 @@ function Portal({ db, save, user, setToast, setPage }) {
             <div className="portal-toolbar">
               <div className="search">
                 <Icon name="Search" />
-                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, phone or city" aria-label="Search contacts" />
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tx("Search name, phone or city")} aria-label={tx("Search contacts")} />
               </div>
               {countries.length > 2 && (
-                <Select value={country} onChange={(e) => setCountry(e.target.value)} aria-label="Filter contacts by country">
+                <Select value={country} onChange={(e) => setCountry(e.target.value)} aria-label={tx("Filter contacts by country")}>
                   {countries.map((x) => (
-                    <option key={x}>{x}</option>
+                    <option key={x} value={x}>{tx(x)}</option>
                   ))}
                 </Select>
               )}
@@ -2662,7 +2633,7 @@ function Portal({ db, save, user, setToast, setPage }) {
                   </h3>
                   <span>{[person.phone, person.country].filter(Boolean).join(" · ")}</span>
                 </div>
-                <button className="icon-btn" onClick={() => openPerson(person)} aria-label={`Chat with ${person.name}`}>
+                <button className="icon-btn" onClick={() => openPerson(person)} aria-label={tx("Chat with {0}", person.name)}>
                   <Icon name="MessageCircle" />
                 </button>
               </article>
@@ -2671,11 +2642,11 @@ function Portal({ db, save, user, setToast, setPage }) {
           {!visible.length && (
             <Empty
               icon="Users"
-              title={contacts.length ? "No one matches" : "No contacts yet"}
+              title={contacts.length ? tx("No one matches") : tx("No contacts yet")}
               text={
                 contacts.length
-                  ? "Try another name, phone or city."
-                  : "Scan someone's DataChat QR code, or enter their contact code in Messages. Only people you add appear here."
+                  ? tx("Try another name, phone or city.")
+                  : tx("Scan someone's DataChat QR code, or enter their contact code in Messages. Only people you add appear here.")
               }
             />
           )}
@@ -2769,7 +2740,7 @@ function CloudCommunityManager({ user, setToast }) {
   const joinWithCode = (e) => {
     e.preventDefault();
     const code = String(new FormData(e.currentTarget).get("code") || "");
-    act("invite", () => joinCommunityByInvite(code), (r) => (r.status === "member" ? `You joined ${r.name}` : `Request sent to the owner of ${r.name}`)).then(
+    act("invite", () => joinCommunityByInvite(code), (r) => (r.status === "member" ? tx("You joined {0}", r.name) : tx("Request sent to the owner of {0}", r.name))).then(
       (ok) => ok && setInviteOpen(""),
     );
   };
@@ -2780,23 +2751,23 @@ function CloudCommunityManager({ user, setToast }) {
       <div className="community-title">
         <div>
           <p>
-            {waiting > 0 && <b className="waiting-note">{waiting} waiting for your approval · </b>}
-            Join a community, or start a local group beneath one. You approve who joins the groups you start.
+            {waiting > 0 && <b className="waiting-note">{waiting} {tx("waiting for your approval ·")} </b>}
+           {tx("Join a community, or start a local group beneath one. You approve who joins the groups you start.")}
           </p>
         </div>
         <div className="community-title-actions">
           <button className="secondary" onClick={() => setInviteOpen(" ")}>
             <Icon name="Ticket" />
-            Join with a code
+           {tx("Join with a code")}
           </button>
           <button className="primary" onClick={() => setCreateOpen(true)} disabled={!eligibleParents.length}>
             <Icon name="UsersRound" />
-            Start a group
+           {tx("Start a group")}
           </button>
         </div>
       </div>
       {error && <div className="error">{error}</div>}
-      {!groups && !error && <p className="muted">Loading communities…</p>}
+      {!groups && !error && <p className="muted">{tx("Loading communities…")}</p>}
       <div className="community-tree">
         {list.map((group) => {
           const parent = list.find((x) => x.id === group.parentId);
@@ -2807,12 +2778,12 @@ function CloudCommunityManager({ user, setToast }) {
                 {parent ? (
                   <>
                     <Icon name="CornerDownRight" />
-                    Under {parent.name}
+                   {tx("Under")} {parent.name}
                   </>
                 ) : (
                   <>
                     <Icon name="Network" />
-                    Run by DataChat
+                   {tx("Run by DataChat")}
                   </>
                 )}
               </div>
@@ -2830,17 +2801,17 @@ function CloudCommunityManager({ user, setToast }) {
                     </span>
                     <span>
                       <Icon name="Users" />
-                      {group.memberCount} member{group.memberCount === 1 ? "" : "s"}
+                      {group.memberCount} {tx("member")}{group.memberCount === 1 ? "" : "s"}
                     </span>
                     <span>
                       <Icon name={group.adminRun ? "ShieldCheck" : "UserRound"} />
-                      {group.adminRun ? "Open to everyone" : `Started by ${group.ownerName || "a member"}`}
+                      {group.adminRun ? tx("Open to everyone") : tx("Started by {0}", group.ownerName || "a member")}
                     </span>
                     {!group.adminRun && (
                       <span className={group.visibility === "private" ? "privacy-chip private" : "privacy-chip"}>
                         <Icon name={group.visibility === "private" ? "Lock" : "Globe"} />
-                        {group.visibility === "private" ? "Private" : "Public"}
-                        {group.requireApproval ? " · approval" : " · open"}
+                        {group.visibility === "private" ? tx("Private") : tx("Public")}
+                        {group.requireApproval ? tx(" · approval") : tx(" · open")}
                       </span>
                     )}
                   </div>
@@ -2850,23 +2821,23 @@ function CloudCommunityManager({ user, setToast }) {
                 {member && (
                   <button className="primary" onClick={() => setChatId(group.id)}>
                     <Icon name="MessageCircle" />
-                    Open chat
+                   {tx("Open chat")}
                   </button>
                 )}
                 {group.canManage && (
                   <button className="secondary" onClick={() => setSettingsId(group.id)}>
                     <Icon name="Settings2" />
-                    Settings
+                   {tx("Settings")}
                   </button>
                 )}
                 {group.myRole === "member" && (
                   <button className="secondary" disabled={busy === group.id} onClick={() => act(group.id, () => leaveCommunity(group.id), `You left ${group.name}`)}>
-                    Leave
+                   {tx("Leave")}
                   </button>
                 )}
                 {!member && group.myRequest === "pending" && (
                   <button className="secondary" disabled>
-                    Waiting for approval
+                   {tx("Waiting for approval")}
                   </button>
                 )}
                 {!member && group.myRequest !== "pending" && (
@@ -2874,16 +2845,16 @@ function CloudCommunityManager({ user, setToast }) {
                     className="secondary"
                     disabled={busy === group.id}
                     onClick={() =>
-                      act(group.id, () => joinCommunity(group.id), (r) => (r.status === "member" ? `You joined ${group.name}` : `Request sent to the owner of ${group.name}`))
+                      act(group.id, () => joinCommunity(group.id), (r) => (r.status === "member" ? tx("You joined {0}", group.name) : tx("Request sent to the owner of {0}", group.name)))
                     }
                   >
-                    {group.adminRun || !group.requireApproval ? "Join" : group.myRequest === "declined" ? "Ask again" : "Request to join"}
+                    {group.adminRun || !group.requireApproval ? tx("Join") : group.myRequest === "declined" ? tx("Ask again") : tx("Request to join")}
                   </button>
                 )}
               </div>
               {group.canManage && group.pendingRequests?.length > 0 && (
                 <div className="join-request-list">
-                  <b>Join requests</b>
+                  <b>{tx("Join requests")}</b>
                   {group.pendingRequests.map((request) => (
                     <div key={request.userId}>
                       <span>
@@ -2895,11 +2866,11 @@ function CloudCommunityManager({ user, setToast }) {
                         disabled={busy === request.userId}
                         onClick={() => act(request.userId, () => decideCommunityRequest(group.id, request.userId, true), `${request.name} joined ${group.name}`)}
                       >
-                        Approve
+                       {tx("Approve")}
                       </button>
                       <button
                         className="icon-btn danger"
-                        aria-label={`Decline ${request.name}`}
+                        aria-label={tx("Decline {0}", request.name)}
                         disabled={busy === request.userId}
                         onClick={() => act(request.userId, () => decideCommunityRequest(group.id, request.userId, false), "Request declined")}
                       >
@@ -2914,13 +2885,13 @@ function CloudCommunityManager({ user, setToast }) {
         })}
       </div>
       {createOpen && (
-        <Modal title="Start a group" close={() => setCreateOpen(false)}>
+        <Modal title={tx("Start a group")} close={() => setCreateOpen(false)}>
           <form className="form" onSubmit={createGroup}>
             <label>
-              Inside which community?
+             {tx("Inside which community?")}
               <Select name="parentId" required defaultValue="">
                 <option value="" disabled>
-                  Choose a community…
+                 {tx("Choose a community…")}
                 </option>
                 {eligibleParents.map((x) => (
                   <option key={x.id} value={x.id}>
@@ -2930,63 +2901,63 @@ function CloudCommunityManager({ user, setToast }) {
               </Select>
             </label>
             <label>
-              Group name
+             {tx("Group name")}
               <input name="name" required minLength="3" maxLength="60" />
             </label>
             <label>
-              Location
-              <input name="location" required placeholder="City, area or country" maxLength="80" />
+             {tx("Location")}
+              <input name="location" required placeholder={tx("City, area or country")} maxLength="80" />
             </label>
             <label>
-              Purpose
-              <textarea name="purpose" required minLength="12" maxLength="400" placeholder="What this group is for" />
+             {tx("Purpose")}
+              <textarea name="purpose" required minLength="12" maxLength="400" placeholder={tx("What this group is for")} />
             </label>
             <fieldset className="privacy-choice">
-              <legend>Who can find this group?</legend>
+              <legend>{tx("Who can find this group?")}</legend>
               <label>
                 <input type="radio" name="visibility" value="public" defaultChecked />
                 <span>
                   <Icon name="Globe" />
-                  <b>Public</b>
-                  <small>Everyone sees it in Community and can ask to join.</small>
+                  <b>{tx("Public")}</b>
+                  <small>{tx("Everyone sees it in Community and can ask to join.")}</small>
                 </span>
               </label>
               <label>
                 <input type="radio" name="visibility" value="private" />
                 <span>
                   <Icon name="Lock" />
-                  <b>Private</b>
-                  <small>Hidden. Only people you give the invite code can join.</small>
+                  <b>{tx("Private")}</b>
+                  <small>{tx("Hidden. Only people you give the invite code can join.")}</small>
                 </span>
               </label>
             </fieldset>
             <label className="check-row">
               <input type="checkbox" name="requireApproval" defaultChecked />
               <span>
-                <b>Approve new members</b>
-                <small>You accept each person before they join. Turn off to let them in at once.</small>
+                <b>{tx("Approve new members")}</b>
+                <small>{tx("You accept each person before they join. Turn off to let them in at once.")}</small>
               </span>
             </label>
             <label className="check-row">
               <input type="checkbox" name="allowSubgroups" />
               <span>
-                <b>Allow groups inside this one</b>
-                <small>Members can start smaller groups beneath yours.</small>
+                <b>{tx("Allow groups inside this one")}</b>
+                <small>{tx("Members can start smaller groups beneath yours.")}</small>
               </span>
             </label>
             <button className="primary" disabled={busy === "create"}>
               <Icon name="Plus" />
-              {busy === "create" ? "Creating…" : "Create group"}
+              {busy === "create" ? tx("Creating…") : tx("Create group")}
             </button>
           </form>
         </Modal>
       )}
       {inviteOpen && (
-        <Modal title="Join with a code" close={() => setInviteOpen("")}>
+        <Modal title={tx("Join with a code")} close={() => setInviteOpen("")}>
           <form className="form" onSubmit={joinWithCode}>
-            <p className="muted">Private groups don't show in the list. Type the 8-character code the group's owner gave you.</p>
+            <p className="muted">{tx("Private groups don't show in the list. Type the 8-character code the group's owner gave you.")}</p>
             <label>
-              Invite code
+             {tx("Invite code")}
               <input
                 name="code"
                 required
@@ -2997,18 +2968,18 @@ function CloudCommunityManager({ user, setToast }) {
                 maxLength="12"
                 className="invite-input"
                 defaultValue={inviteOpen.trim()}
-                placeholder="ABCD 2345"
+                placeholder={tx("ABCD 2345")}
               />
             </label>
             <button className="primary" disabled={busy === "invite"}>
               <Icon name="LogIn" />
-              {busy === "invite" ? "Joining…" : "Join group"}
+              {busy === "invite" ? tx("Joining…") : tx("Join group")}
             </button>
           </form>
         </Modal>
       )}
       {created && (
-        <Modal title={`${created.name} is ready`} close={() => setCreated(null)}>
+        <Modal title={tx("{0} is ready", created.name)} close={() => setCreated(null)}>
           <div className="form">
             <InviteCodeCard name={created.name} code={created.inviteCode} setToast={setToast} />
           </div>
@@ -3030,32 +3001,32 @@ function InviteCodeCard({ name, code, setToast, compact = false }) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text);
-      setToast("Invite copied");
+      setToast(tx("Invite copied"));
     } catch {
-      setToast(`Invite code: ${pretty}`);
+      setToast(tx("Invite code: {0}", pretty));
     }
   };
   const share = async () => {
     try {
-      if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("Share")) await NativeShare.share({ title: `Join ${name}`, text, dialogTitle: "Share invite" });
-      else if (navigator.share) await navigator.share({ title: `Join ${name}`, text });
+      if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("Share")) await NativeShare.share({ title: tx("Join {0}", name), text, dialogTitle: "Share invite" });
+      else if (navigator.share) await navigator.share({ title: tx("Join {0}", name), text });
       else return copy();
     } catch (e) {
-      if (e?.name !== "AbortError" && !/cancel/i.test(String(e?.message || e))) setToast("Sharing failed; use Copy instead");
+      if (e?.name !== "AbortError" && !/cancel/i.test(String(e?.message || e))) setToast(tx("Sharing failed; use Copy instead"));
     }
   };
   return (
     <div className="invite-card">
-      {!compact && <p className="muted">Only people with this code can find and join the group. Share it with the people you want in.</p>}
-      <div className="invite-code" aria-label="Invite code">{pretty}</div>
+      {!compact && <p className="muted">{tx("Only people with this code can find and join the group. Share it with the people you want in.")}</p>}
+      <div className="invite-code" aria-label={tx("Invite code")}>{pretty}</div>
       <div className="invite-actions">
         <button className="secondary" onClick={copy}>
           <Icon name="Copy" />
-          Copy
+         {tx("Copy")}
         </button>
         <button className="primary" onClick={share}>
           <Icon name="Share2" />
-          Share invite
+         {tx("Share invite")}
         </button>
       </div>
     </div>
@@ -3079,17 +3050,17 @@ function GroupSettingsModal({ group, setToast, close, reload }) {
   };
   const isPrivate = group.visibility === "private";
   return (
-    <Modal title={`${group.name} settings`} close={close}>
+    <Modal title={tx("{0} settings", group.name)} close={close}>
       <div className="form">
-        <div className="seg-tabs" role="tablist" aria-label="Who can find this group">
+        <div className="seg-tabs" role="tablist" aria-label={tx("Who can find this group")}>
           <button role="tab" aria-selected={!isPrivate} className={!isPrivate ? "active" : ""} disabled={busy} onClick={() => isPrivate && save({ visibility: "public" }, `${group.name} is now public`)}>
-            <Icon name="Globe" /> Public
+            <Icon name="Globe" /> {tx("Public")}
           </button>
           <button role="tab" aria-selected={isPrivate} className={isPrivate ? "active" : ""} disabled={busy} onClick={() => !isPrivate && save({ visibility: "private" }, `${group.name} is now private`)}>
-            <Icon name="Lock" /> Private
+            <Icon name="Lock" /> {tx("Private")}
           </button>
         </div>
-        <p className="muted">{isPrivate ? "Hidden from the list. Only people with the invite code can join." : "Everyone sees this group in Community."}</p>
+        <p className="muted">{isPrivate ? tx("Hidden from the list. Only people with the invite code can join.") : tx("Everyone sees this group in Community.")}</p>
         <label className="check-row">
           <input
             type="checkbox"
@@ -3098,8 +3069,8 @@ function GroupSettingsModal({ group, setToast, close, reload }) {
             onChange={(e) => save({ requireApproval: e.target.checked }, e.target.checked ? "New members now need your approval" : "People now join at once")}
           />
           <span>
-            <b>Approve new members</b>
-            <small>{group.requireApproval ? "You accept each person before they join." : "People join at once, without waiting for you."}</small>
+            <b>{tx("Approve new members")}</b>
+            <small>{group.requireApproval ? tx("You accept each person before they join.") : tx("People join at once, without waiting for you.")}</small>
           </span>
         </label>
         {isPrivate && group.inviteCode && (
@@ -3108,9 +3079,9 @@ function GroupSettingsModal({ group, setToast, close, reload }) {
             <button
               className="link danger-link"
               disabled={busy}
-              onClick={() => confirm("Make a new invite code? The old code stops working.") && save({ resetInvite: true }, "New invite code made; the old one no longer works")}
+              onClick={() => confirm(tx("Make a new invite code? The old code stops working.")) && save({ resetInvite: true }, "New invite code made; the old one no longer works")}
             >
-              Make a new code (the old one stops working)
+             {tx("Make a new code (the old one stops working)")}
             </button>
           </>
         )}
@@ -3131,7 +3102,7 @@ function CommunityManager({ db, save, user, setToast }) {
     const f = Object.fromEntries(new FormData(e.currentTarget));
     const parent = communities.find((x) => x.id === f.parentId);
     if (!parent)
-      return setToast("Choose an administrator-created parent community");
+      return setToast(tx("Choose an administrator-created parent community"));
     const group = {
       id: uid("community"),
       name: f.name,
@@ -3150,7 +3121,7 @@ function CommunityManager({ db, save, user, setToast }) {
       createdAt: new Date().toISOString(),
     };
     save((d) => ({ ...d, communities: [...(d.communities || []), group] }));
-    setToast(`${group.name} created under ${parent.name}`);
+    setToast(tx("{0} created under {1}", group.name, parent.name));
     setCreateOpen(false);
   };
   const join = (group) => {
@@ -3162,7 +3133,7 @@ function CommunityManager({ db, save, user, setToast }) {
           : x,
       ),
     }));
-    setToast(`Join request sent to the owner of ${group.name}`);
+    setToast(tx("Join request sent to the owner of {0}", group.name));
   };
   const decideJoin = (groupId, requesterId, approved) => {
     save((d) => ({ ...d, communities: d.communities.map((x) => x.id !== groupId ? x : ({
@@ -3170,7 +3141,7 @@ function CommunityManager({ db, save, user, setToast }) {
       members: approved ? [...new Set([...(x.members || []), requesterId])] : (x.members || []),
       joinRequests: (x.joinRequests || []).map((request) => request.userId === requesterId ? { ...request, status: approved ? "approved" : "declined", decidedAt: new Date().toISOString() } : request),
     })) }));
-    setToast(approved ? "Join request approved" : "Join request declined");
+    setToast(approved ? tx("Join request approved") : tx("Join request declined"));
   };
   const saveMembers = (e) => {
     e.preventDefault();
@@ -3188,18 +3159,17 @@ function CommunityManager({ db, save, user, setToast }) {
           : x,
       ),
     }));
-    setToast("Community invitations updated");
+    setToast(tx("Community invitations updated"));
     setManage(null);
   };
   return (
     <section className="community-hub">
       <div className="community-title">
         <div>
-          <span className="eyebrow">COMMUNITY HIERARCHY</span>
-          <h2>Your communities</h2>
+          <span className="eyebrow">{tx("COMMUNITY HIERARCHY")}</span>
+          <h2>{tx("Your communities")}</h2>
           <p>
-            Create a local group beneath an approved parent community, then
-            invite trusted contacts.
+           {tx("Create a local group beneath an approved parent community, then invite trusted contacts.")}
           </p>
         </div>
         <button
@@ -3208,7 +3178,7 @@ function CommunityManager({ db, save, user, setToast }) {
           disabled={!eligibleParents.length}
         >
           <Icon name="UsersRound" />
-          Create community
+         {tx("Create community")}
         </button>
       </div>
       <div className="community-tree">
@@ -3228,12 +3198,12 @@ function CommunityManager({ db, save, user, setToast }) {
                 {parent ? (
                   <>
                     <Icon name="CornerDownRight" />
-                    Under {parent.name}
+                   {tx("Under")} {parent.name}
                   </>
                 ) : (
                   <>
                     <Icon name="Network" />
-                    Administrator root
+                   {tx("Administrator root")}
                   </>
                 )}
               </div>
@@ -3253,11 +3223,11 @@ function CommunityManager({ db, save, user, setToast }) {
                       <Icon name="Users" />
                       {(group.members || []).length +
                         (group.contactMembers || []).length}{" "}
-                      members
+                     {tx("members")}
                     </span>
                     <span>
                       <Icon name="ShieldCheck" />
-                      Level {group.level || 0}
+                     {tx("Level")} {group.level || 0}
                     </span>
                   </div>
                 </div>
@@ -3265,7 +3235,7 @@ function CommunityManager({ db, save, user, setToast }) {
               <div className="community-actions">
                 {!isMember && (
                   <button className="secondary" disabled={pendingRequest} onClick={() => join(group)}>
-                    {pendingRequest ? "Approval pending" : "Request to join"}
+                    {pendingRequest ? tx("Approval pending") : tx("Request to join")}
                   </button>
                 )}
                 {canManage && group.permissions?.allowInvites && (
@@ -3274,15 +3244,15 @@ function CommunityManager({ db, save, user, setToast }) {
                     onClick={() => setManage(group)}
                   >
                     <Icon name="UserPlus" />
-                    Invite contacts
+                   {tx("Invite contacts")}
                   </button>
                 )}
               </div>
               {canManage && (group.joinRequests || []).some((request) => request.status === "pending") && (
                 <div className="join-request-list">
-                  <b>Join requests</b>
+                  <b>{tx("Join requests")}</b>
                   {(group.joinRequests || []).filter((request) => request.status === "pending").map((request) => (
-                    <div key={request.userId}><span>{request.name}<small>{request.email}</small></span><button className="secondary" onClick={() => decideJoin(group.id, request.userId, true)}>Approve</button><button className="icon-btn danger" aria-label={`Decline ${request.name}`} onClick={() => decideJoin(group.id, request.userId, false)}><Icon name="X" /></button></div>
+                    <div key={request.userId}><span>{request.name}<small>{request.email}</small></span><button className="secondary" onClick={() => decideJoin(group.id, request.userId, true)}>{tx("Approve")}</button><button className="icon-btn danger" aria-label={tx("Decline {0}", request.name)} onClick={() => decideJoin(group.id, request.userId, false)}><Icon name="X" /></button></div>
                   ))}
                 </div>
               )}
@@ -3292,15 +3262,15 @@ function CommunityManager({ db, save, user, setToast }) {
       </div>
       {createOpen && (
         <Modal
-          title="Create a community group"
+          title={tx("Create a community group")}
           close={() => setCreateOpen(false)}
         >
           <form className="form" onSubmit={createGroup}>
             <label>
-              Parent community
+             {tx("Parent community")}
               <Select name="parentId" required defaultValue="">
                 <option value="" disabled>
-                  Choose approved community…
+                 {tx("Choose approved community…")}
                 </option>
                 {eligibleParents.map((x) => (
                   <option key={x.id} value={x.id}>
@@ -3308,54 +3278,53 @@ function CommunityManager({ db, save, user, setToast }) {
                   </option>
                 ))}
               </Select>
-              <small>Your group inherits its place in this hierarchy.</small>
+              <small>{tx("Your group inherits its place in this hierarchy.")}</small>
             </label>
             <label>
-              Community name
+             {tx("Community name")}
               <input name="name" required maxLength="60" />
             </label>
             <label>
-              Specific location
+             {tx("Specific location")}
               <input
                 name="location"
                 required
-                placeholder="City, region or country"
+                placeholder={tx("City, region or country")}
               />
             </label>
             <label>
-              Purpose
+             {tx("Purpose")}
               <textarea
                 name="purpose"
                 required
                 minLength="12"
-                placeholder="What this community exists to do"
+                placeholder={tx("What this community exists to do")}
               />
             </label>
             <label className="check-row">
               <input type="checkbox" name="allowSubgroups" />
               <span>
-                <b>Allow subgroups</b>
+                <b>{tx("Allow subgroups")}</b>
                 <small>
-                  Members with authority may create another level below this
-                  group.
+                 {tx("Members with authority may create another level below this group.")}
                 </small>
               </span>
             </label>
             <button className="primary">
               <Icon name="Plus" />
-              Create community
+             {tx("Create community")}
             </button>
           </form>
         </Modal>
       )}
       {manage && (
         <Modal
-          title={`Invite contacts to ${manage.name}`}
+          title={tx("Invite contacts to {0}", manage.name)}
           close={() => setManage(null)}
         >
           <form className="form" onSubmit={saveMembers}>
             <p className="form-note">
-              Invited contacts are added as community members in this workspace.
+             {tx("Invited contacts are added as community members in this workspace.")}
             </p>
             <div className="invite-list">
               {db.contacts
@@ -3381,7 +3350,7 @@ function CommunityManager({ db, save, user, setToast }) {
             </div>
             <button className="primary">
               <Icon name="Send" />
-              Save invitations
+             {tx("Save invitations")}
             </button>
           </form>
         </Modal>
@@ -3446,7 +3415,7 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
   };
   const send = async (e) => {
     e.preventDefault();
-    if (c?.blocked) return setToast("This member is blocked");
+    if (c?.blocked) return setToast(tx("This member is blocked"));
     const inp = e.currentTarget.elements.message;
     if (!inp.value.trim()) return;
     const message = {
@@ -3496,10 +3465,10 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
     }));
     setAttachments(false);
     deliver(c, message);
-    setToast(`Transaction ${record.id} ${c.remoteUserId ? "is on its way" : "sent"} to ${c.name}`);
+    setToast(tx("Transaction {0} {1} to {2}", record.id, c.remoteUserId ? "is on its way" : "sent", c.name));
   };
   const toggleVoiceRecording = async () => {
-    if (user.plan !== "Pro") return setToast("Voice messages are available with DataChat Pro");
+    if (user.plan !== "Pro") return setToast(tx("Voice messages are available with DataChat Pro"));
     if (!c || c.blocked) return;
     if (recording) return recorderRef.current?.stop();
     try {
@@ -3512,7 +3481,7 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
         stream.getTracks().forEach((track) => track.stop());
         const blob = new Blob(recordingChunksRef.current, { type: recorder.mimeType || "audio/webm" });
         if (!blob.size) return;
-        if (blob.size > 900000) return setToast("Voice message is too long. Keep recordings under about one minute.");
+        if (blob.size > 900000) return setToast(tx("Voice message is too long. Keep recordings under about one minute."));
         const voiceUrl = await new Promise((resolve) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(blob); });
         const message = { id: c.remoteUserId ? crypto.randomUUID() : uid("m"), owner: user.id, contact: c.id, sender: "me", content: "Voice message", voiceUrl, voiceType: blob.type, cloudMessage: Boolean(c.remoteUserId), deliveryStatus: c.remoteUserId ? "sending" : "sent", time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) };
         save((d) => ({ ...d, messages: [...d.messages, message] }));
@@ -3524,10 +3493,10 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
     } catch (error) {
       setToast(
         error?.name === "NotAllowedError" || error?.name === "SecurityError"
-          ? "DataChat isn't allowed to use the microphone. Allow it in your phone's Settings > Apps > DataChat > Permissions."
+          ? tx("DataChat isn't allowed to use the microphone. Allow it in your phone's Settings > Apps > DataChat > Permissions.")
           : error?.name === "NotFoundError"
-            ? "No microphone was found on this device."
-            : `Microphone unavailable: ${error?.message || error}`,
+            ? tx("No microphone was found on this device.")
+            : tx("Microphone unavailable: {0}", error?.message || error),
       );
     }
   };
@@ -3547,13 +3516,13 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
     <div className="home">
       <div className={"contact-pane " + (c ? "has-chat" : "")}>
         <Header
-          title="Messages"
-          sub={`${contacts.length} trusted contacts`}
+          title={tx("Messages")}
+          sub={tx("{0} trusted contacts", contacts.length)}
           actions={
             <>
               <button
                 className="icon-btn bell-button"
-                aria-label={totalUnread(unreadCounts) ? `Notifications, ${totalUnread(unreadCounts)} unread` : "Notifications"}
+                aria-label={totalUnread(unreadCounts) ? tx("Notifications, {0} unread", totalUnread(unreadCounts)) : tx("Notifications")}
                 onClick={() => setAlertsOpen(true)}
               >
                 <Icon name="Bell" />
@@ -3562,7 +3531,7 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
               <MyContactQr user={user} setToast={setToast} />
               <button className="primary compact" onClick={() => setAdd(true)}>
                 <Icon name="UserPlus" />
-                Add contact
+               {tx("Add contact")}
               </button>
             </>
           }
@@ -3570,21 +3539,21 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
         <div className="ad">
           <img
             src="/assets/datachat-transfer-ad.png"
-            alt="Secure international transfer confirmation"
+            alt={tx("Secure international transfer confirmation")}
           />
           <div>
-            <span>SECURE CASH HANDOFF</span>
-            <b>Verify the right receiver.</b>
-            <p>Receiver-bound QR and text claim codes.</p>
+            <span>{tx("SECURE CASH HANDOFF")}</span>
+            <b>{tx("Verify the right receiver.")}</b>
+            <p>{tx("Receiver-bound QR and text claim codes.")}</p>
           </div>
-          <button onClick={() => setPage("records")}>Open transfers</button>
+          <button onClick={() => setPage("records")}>{tx("Open transfers")}</button>
         </div>
         <div className="search">
           <Icon name="Search" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name or phone"
+            placeholder={tx("Search name or phone")}
           />
         </div>
         <div className="contact-list">
@@ -3625,8 +3594,8 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
           {!contacts.length && (
             <Empty
               icon="Users"
-              title="No contacts yet"
-              text="Add a trusted contact to start messaging."
+              title={tx("No contacts yet")}
+              text={tx("Add a trusted contact to start messaging.")}
             />
           )}
         </div>
@@ -3651,13 +3620,13 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
               <ContactQr c={c} setToast={setToast} />
               <button
                 className="icon-btn"
-                title="Report or block user"
-                aria-label="Report or block user"
+                title={tx("Report or block user")}
+                aria-label={tx("Report or block user")}
                 onClick={() => setReport(c)}
               >
                 <Icon name="ShieldAlert" />
               </button>
-              <button className="icon-btn" title="Delete contact" aria-label={`Delete ${c.name}`} onClick={() => setDeleting(c)}>
+              <button className="icon-btn" title={tx("Delete contact")} aria-label={tx("Delete {0}", c.name)} onClick={() => setDeleting(c)}>
                 <Icon name="Trash2" />
               </button>
             </div>
@@ -3676,16 +3645,16 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
                   />
                 ) : (
                   <div key={m.id} className={"bubble " + m.sender}>
-                    {m.voiceUrl ? <audio className="voice-message" controls preload="metadata" src={m.voiceUrl}>Voice message</audio> : m.content}
+                    {m.voiceUrl ? <audio className="voice-message" controls preload="metadata" src={m.voiceUrl}>{tx("Voice message")}</audio> : m.content}
                     {m.sealCode && m.sender === "them" && (
                       <button className="secondary seal-chat-button" onClick={() => requestOpenSeal(m.sealCode)}>
-                        <Icon name="Fingerprint" size={16} /> Open with fingerprint
+                        <Icon name="Fingerprint" size={16} /> {tx("Open with fingerprint")}
                       </button>
                     )}
                     <small>{m.time}{m.sender === "me" && m.deliveryStatus ? ` · ${DELIVERY_LABEL[m.deliveryStatus] || m.deliveryStatus}` : ""}</small>
                     {m.sender === "me" && m.deliveryStatus === "failed" && messaging && (
                       <button type="button" className="retry-send" onClick={() => messaging.retryMessage(m)}>
-                        <Icon name="RotateCw" size={14} /> Tap to retry
+                        <Icon name="RotateCw" size={14} /> {tx("Tap to retry")}
                       </button>
                     )}
                   </div>
@@ -3696,12 +3665,12 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
               {attachments && (
                 <div className="transaction-picker">
                   <div>
-                    <b>Share a transaction</b>
+                    <b>{tx("Share a transaction")}</b>
                     <button
                       type="button"
                       className="icon-btn"
                       onClick={() => setAttachments(false)}
-                      aria-label="Close transaction picker"
+                      aria-label={tx("Close transaction picker")}
                     >
                       <Icon name="X" />
                     </button>
@@ -3729,8 +3698,8 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
                 type="button"
                 className="icon-btn"
                 onClick={() => setAttachments((x) => !x)}
-                aria-label="Add transaction to message"
-                title="Share transaction"
+                aria-label={tx("Add transaction to message")}
+                title={tx("Share transaction")}
               >
                 <Icon name="Paperclip" />
               </button>
@@ -3740,9 +3709,9 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
               <textarea
                 name="message"
                 rows={1}
-                aria-label="Message"
+                aria-label={tx("Message")}
                 disabled={c.blocked}
-                placeholder="Write a secure message…"
+                placeholder={tx("Write a secure message…")}
                 onInput={(e) => growComposer(e.currentTarget)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
@@ -3751,10 +3720,10 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
                   }
                 }}
               />
-              <button className="send" aria-label="Send" disabled={c.blocked}>
+              <button className="send" aria-label={tx("Send")} disabled={c.blocked}>
                 <Icon name="Send" />
               </button>
-              <button type="button" className={`icon-btn voice-button ${recording ? "recording" : ""}`} onClick={toggleVoiceRecording} aria-label={recording ? "Stop voice recording" : "Record voice message"} title={user.plan === "Pro" ? "Voice message" : "Voice messages require Pro"}>
+              <button type="button" className={`icon-btn voice-button ${recording ? "recording" : ""}`} onClick={toggleVoiceRecording} aria-label={recording ? tx("Stop voice recording") : tx("Record voice message")} title={user.plan === "Pro" ? tx("Voice message") : tx("Voice messages require Pro")}>
                 <Icon name={recording ? "Square" : "Mic"} />
               </button>
             </form>
@@ -3762,8 +3731,8 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
         ) : (
           <Empty
             icon="MessageCircleMore"
-            title="Your secure conversation space"
-            text="Choose a contact to start a conversation, share a transaction, or exchange a security key."
+            title={tx("Your secure conversation space")}
+            text={tx("Choose a contact to start a conversation, share a transaction, or exchange a security key.")}
           />
         )}
       </section>
@@ -3795,22 +3764,21 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
         />
       )}
       {deleting && (
-        <Modal title="Delete contact?" close={() => setDeleting(null)}>
+        <Modal title={tx("Delete contact?")} close={() => setDeleting(null)}>
           <div className="delete-contact">
             <UserAvatar person={deleting} large />
             <b>{deleting.name}</b>
             <p>
-              {deleting.name} and your conversation are removed from your DataChat on all your devices. Your transaction
-              records are kept.
+              {deleting.name} {tx("and your conversation are removed from your DataChat on all your devices. Your transaction records are kept.")}
             </p>
             <p className="muted">
               {deleting.remoteUserId
-                ? "If they message you again, they'll come back to your list. To stop that, use Report or block instead."
-                : "You can add them again any time."}
+                ? tx("If they message you again, they'll come back to your list. To stop that, use Report or block instead.")
+                : tx("You can add them again any time.")}
             </p>
             <div className="modal-actions">
               <button className="secondary" onClick={() => setDeleting(null)}>
-                Cancel
+               {tx("Cancel")}
               </button>
               <button
                 className="primary danger-fill"
@@ -3827,7 +3795,7 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
                 }}
               >
                 <Icon name="Trash2" />
-                Delete
+               {tx("Delete")}
               </button>
             </div>
           </div>
@@ -3899,24 +3867,24 @@ function ReportUser({ contact, messages, user, save, setToast, close }) {
     }));
     setReviewed(sentToAdmins);
     setSubmitted(true);
-    setToast(sentToAdmins ? "Report sent to the DataChat safety team" : "Report saved on this device");
+    setToast(sentToAdmins ? tx("Report sent to the DataChat safety team") : tx("Report saved on this device"));
   };
   return (
-    <Modal title="Report or block member" close={close}>
+    <Modal title={tx("Report or block member")} close={close}>
       {submitted ? (
         <div className="report-success">
           <span>
             <Icon name="ShieldCheck" size={30} />
           </span>
-          <h3>Report received</h3>
+          <h3>{tx("Report received")}</h3>
           <p>
             {reviewed
-              ? `Your report about ${contact.name} was sent to the DataChat safety team for review.`
-              : `${contact.name} isn't a DataChat member, so your report was saved on this device only.`}{" "}
-            If you feel in immediate danger, contact local emergency services.
+              ? tx("Your report about {0} was sent to the DataChat safety team for review.", contact.name)
+              : tx("{0} isn't a DataChat member, so your report was saved on this device only.", contact.name)}{" "}
+           {tx("If you feel in immediate danger, contact local emergency services.")}
           </p>
           <button className="primary" onClick={close}>
-            Done
+           {tx("Done")}
           </button>
         </div>
       ) : (
@@ -3933,50 +3901,50 @@ function ReportUser({ contact, messages, user, save, setToast, close }) {
             </div>
           </div>
           <label>
-            Why are you reporting this member?
+           {tx("Why are you reporting this member?")}
             <Select name="reason" required defaultValue="">
               <option value="" disabled>
-                Select a reason
+               {tx("Select a reason")}
               </option>
-              <option>Scam or fraud attempt</option>
-              <option>Harassment or threats</option>
-              <option>False identity</option>
-              <option>Suspicious transaction request</option>
-              <option>Spam</option>
-              <option>Other safety concern</option>
+              <option value="Scam or fraud attempt">{tx("Scam or fraud attempt")}</option>
+              <option value="Harassment or threats">{tx("Harassment or threats")}</option>
+              <option value="False identity">{tx("False identity")}</option>
+              <option value="Suspicious transaction request">{tx("Suspicious transaction request")}</option>
+              <option value="Spam">{tx("Spam")}</option>
+              <option value="Other safety concern">{tx("Other safety concern")}</option>
             </Select>
           </label>
           <label>
-            Tell us what happened
+           {tx("Tell us what happened")}
             <textarea
               name="details"
               required
               minLength="10"
-              placeholder="Describe the behavior and when it happened."
+              placeholder={tx("Describe the behavior and when it happened.")}
             />
           </label>
           <label className="check-row">
             <input type="checkbox" name="evidence" defaultChecked />
             <span>
-              <b>Include recent messages</b>
-              <small>The safety team will see your last 10 messages with this member.</small>
+              <b>{tx("Include recent messages")}</b>
+              <small>{tx("The safety team will see your last 10 messages with this member.")}</small>
             </span>
           </label>
           <label className="check-row danger-row">
             <input type="checkbox" name="block" />
             <span>
-              <b>Block {contact.name}</b>
-              <small>Prevent new messages in this local workspace.</small>
+              <b>{tx("Block")} {contact.name}</b>
+              <small>{tx("Prevent new messages in this local workspace.")}</small>
             </span>
           </label>
           {sendError && <div className="error">{sendError}</div>}
           <div className="modal-actions">
             <button type="button" className="secondary" onClick={close}>
-              Cancel
+             {tx("Cancel")}
             </button>
             <button className="primary danger-submit" disabled={sending}>
               <Icon name="Flag" />
-              {sending ? "Sending…" : "Submit report"}
+              {sending ? tx("Sending…") : tx("Submit report")}
             </button>
           </div>
         </form>
@@ -4002,10 +3970,10 @@ function MyContactQr({ user, setToast }) {
   const shownCode = code.replace(/(.{4})(?=.)/g, "$1 ");
   const shareLink = async () => {
     try {
-      if (navigator.share) await navigator.share({ title: "Add me on DataChat", text: `Add ${user.name} on DataChat`, url: payload });
+      if (navigator.share) await navigator.share({ title: tx("Add me on DataChat"), text: tx("Add {0} on DataChat", user.name), url: payload });
       else {
         await navigator.clipboard?.writeText(payload);
-        setToast("Your contact link was copied");
+        setToast(tx("Your contact link was copied"));
       }
     } catch {
       /* share sheet closed */
@@ -4015,22 +3983,22 @@ function MyContactQr({ user, setToast }) {
     <>
       <button
         className="icon-btn"
-        aria-label="Show my contact QR code"
-        title="My contact QR"
+        aria-label={tx("Show my contact QR code")}
+        title={tx("My contact QR")}
         onClick={() => setOpen(true)}
       >
         <Icon name="QrCode" />
       </button>
       {open && (
-        <Modal title="My DataChat contact" close={() => setOpen(false)}>
+        <Modal title={tx("My DataChat contact")} close={() => setOpen(false)}>
           <div className="qr share-card">
-            {!payload && <p>Your contact code appears here once you are signed in to your DataChat account.</p>}
-            {url && payload && <img src={url} alt={`Contact QR code for ${user.name}`} />}
+            {!payload && <p>{tx("Your contact code appears here once you are signed in to your DataChat account.")}</p>}
+            {url && payload && <img src={url} alt={tx("Contact QR code for {0}", user.name)} />}
             {payload && (
               <div className="share-summary">
                 <b>{user.name}</b>
-                <span className="mono">Code {shownCode}</span>
-                <small>Let the other person scan this with DataChat or their phone camera.</small>
+                <span className="mono">{tx("Code")} {shownCode}</span>
+                <small>{tx("Let the other person scan this with DataChat or their phone camera.")}</small>
               </div>
             )}
             {payload && (
@@ -4039,15 +4007,15 @@ function MyContactQr({ user, setToast }) {
                   className="secondary"
                   onClick={async () => {
                     await navigator.clipboard?.writeText(code);
-                    setToast("Your contact code was copied");
+                    setToast(tx("Your contact code was copied"));
                   }}
                 >
                   <Icon name="Copy" />
-                  Copy code
+                 {tx("Copy code")}
                 </button>
                 <button className="secondary" onClick={shareLink}>
                   <Icon name="Share2" />
-                  Share link
+                 {tx("Share link")}
                 </button>
               </div>
             )}
@@ -4084,23 +4052,23 @@ function ContactQr({ c, setToast }) {
     <>
       <button
         className="icon-btn push"
-        title="Contact code"
+        title={tx("Contact code")}
         onClick={() => setOpen(true)}
       >
         <Icon name="QrCode" />
       </button>
       {open && (
-        <Modal title="Contact security code" close={() => setOpen(false)}>
+        <Modal title={tx("Contact security code")} close={() => setOpen(false)}>
           <div className="qr share-card">
-            {url && <img src={url} alt="Contact QR code" />}
+            {url && <img src={url} alt={tx("Contact QR code")} />}
             <div className="share-summary">
               <b>{c.name}</b>
               <span>{c.phone}</span>
               <small>{c.country}</small>
             </div>
-            <p>Scan the QR or share the complete text below.</p>
+            <p>{tx("Scan the QR or share the complete text below.")}</p>
             <label className="share-text">
-              Contact text
+             {tx("Contact text")}
               <textarea readOnly value={payload} />
             </label>
             <div className="share-actions">
@@ -4108,11 +4076,11 @@ function ContactQr({ c, setToast }) {
                 className="secondary"
                 onClick={async () => {
                   await navigator.clipboard?.writeText(payload);
-                  setToast("Complete contact copied");
+                  setToast(tx("Complete contact copied"));
                 }}
               >
                 <Icon name="Copy" />
-                Copy text
+               {tx("Copy text")}
               </button>
               <button
                 className="secondary"
@@ -4121,7 +4089,7 @@ function ContactQr({ c, setToast }) {
                 }
               >
                 <Icon name="Download" />
-                Download .txt
+               {tx("Download .txt")}
               </button>
             </div>
           </div>
@@ -4161,11 +4129,11 @@ function ContactModal({ user, db, save, close, setToast, initialCode = "", onAdd
     setScanError("");
     try {
       const profile = await findPublicProfile(userId ? { userId } : { contactCode });
-      if (!profile) throw new Error("No DataChat account matches that code. Check it and try again.");
-      if (profile.id === user.id) throw new Error("That is your own QR code. Scan the other person's code.");
+      if (!profile) throw new Error(tx("No DataChat account matches that code. Check it and try again."));
+      if (profile.id === user.id) throw new Error(tx("That is your own QR code. Scan the other person's code."));
       const existing = existingContact(profile.id);
       if (existing) {
-        setToast(`${existing.name} is already in your contacts`);
+        setToast(tx("{0} is already in your contacts", existing.name));
         onAdded?.(existing.id);
         close();
         return;
@@ -4303,7 +4271,7 @@ function ContactModal({ user, db, save, close, setToast, initialCode = "", onAdd
       };
     });
     window.dispatchEvent(new Event(CONTACT_ADDED_EVENT));
-    setToast(`${profile.display_name} added. Say hello!`);
+    setToast(tx("{0} added. Say hello!", profile.display_name));
     onAdded?.(contactId);
     close();
   };
@@ -4335,27 +4303,27 @@ function ContactModal({ user, db, save, close, setToast, initialCode = "", onAdd
         },
       ],
     }));
-    setToast("Contact added");
+    setToast(tx("Contact added"));
     close();
   };
 
   if (found)
     return (
-      <Modal title="Add this contact?" close={close}>
+      <Modal title={tx("Add this contact?")} close={close}>
         <div className="confirm-contact">
           <UserAvatar person={{ name: found.display_name, profilePhoto: found.avatar_url }} large />
           <b>{found.display_name}</b>
           <small>
             {found.username ? `@${found.username} · ` : ""}
-            {found.country || "Global"} · ID {found.contact_code}
+            {found.country || tx("Global")} {tx("· ID")} {found.contact_code}
           </small>
-          <p>Only add people you know. You can message each other once added.</p>
+          <p>{tx("Only add people you know. You can message each other once added.")}</p>
           <div className="confirm-actions">
             <button type="button" className="secondary" onClick={() => setFound(null)}>
-              Back
+             {tx("Back")}
             </button>
             <button type="button" className="primary" onClick={confirmAdd}>
-              <Icon name="UserPlus" /> Add contact
+              <Icon name="UserPlus" /> {tx("Add contact")}
             </button>
           </div>
         </div>
@@ -4365,18 +4333,18 @@ function ContactModal({ user, db, save, close, setToast, initialCode = "", onAdd
   const localFields = (
     <>
       <label>
-        Full name
+       {tx("Full name")}
         <input name="name" required={!cloudConfigured} />
       </label>
       <label>
-        Phone number
+       {tx("Phone number")}
         <PhoneInput name="phone" required={!cloudConfigured} countryField="country" />
       </label>
       <label>
-        Country
+       {tx("Country")}
         <Select name="country">
           {countries.map((x) => (
-            <option key={x}>{x}</option>
+            <option key={x} value={x}>{tx(x)}</option>
           ))}
         </Select>
       </label>
@@ -4384,7 +4352,7 @@ function ContactModal({ user, db, save, close, setToast, initialCode = "", onAdd
   );
 
   return (
-    <Modal title="Add trusted contact" close={close}>
+    <Modal title={tx("Add trusted contact")} close={close}>
       <form className="form" onSubmit={submit}>
         {cloudConfigured && (
           <>
@@ -4393,15 +4361,15 @@ function ContactModal({ user, db, save, close, setToast, initialCode = "", onAdd
                 <Icon name="ScanLine" />
               </span>
               <div>
-                <b>Scan their DataChat QR</b>
-                <small>Point your camera at the QR on their phone (Messages, QR icon).</small>
+                <b>{tx("Scan their DataChat QR")}</b>
+                <small>{tx("Point your camera at the QR on their phone (Messages, QR icon).")}</small>
               </div>
               <div className="scan-buttons">
                 <button type="button" className="primary" disabled={busy || camera} onClick={startCamera}>
-                  <Icon name="Camera" /> {busy ? "Looking up…" : "Scan with camera"}
+                  <Icon name="Camera" /> {busy ? tx("Looking up…") : tx("Scan with camera")}
                 </button>
                 <button type="button" className="secondary" disabled={busy || camera} onClick={() => fileRef.current?.click()}>
-                  <Icon name="Image" /> Choose photo
+                  <Icon name="Image" /> {tx("Choose photo")}
                 </button>
               </div>
               <input
@@ -4426,19 +4394,19 @@ function ContactModal({ user, db, save, close, setToast, initialCode = "", onAdd
                       setCamera(false);
                     }}
                   >
-                    Cancel
+                   {tx("Cancel")}
                   </button>
                 </div>
               )}
               <div id="contact-qr-reader" hidden />
             </div>
             <div className="billing-divider">
-              <span>or enter their code</span>
+              <span>{tx("or enter their code")}</span>
             </div>
             <label>
-              DataChat contact code
-              <input name="contactCode" autoCapitalize="characters" autoComplete="off" placeholder="12-character code" />
-              <small>The code is shown under their personal QR. Spaces and dashes are fine.</small>
+             {tx("DataChat contact code")}
+              <input name="contactCode" autoCapitalize="characters" autoComplete="off" placeholder={tx("12-character code")} />
+              <small>{tx("The code is shown under their personal QR. Spaces and dashes are fine.")}</small>
             </label>
             {scanError && (
               <div className="error" role="alert">
@@ -4446,13 +4414,13 @@ function ContactModal({ user, db, save, close, setToast, initialCode = "", onAdd
               </div>
             )}
             <button className="primary" disabled={busy}>
-              {busy ? "Looking up…" : "Find by contact code"}
+              {busy ? tx("Looking up…") : tx("Find by contact code")}
             </button>
             <details className="local-contact">
-              <summary>Not on DataChat yet? Save their details on this device</summary>
+              <summary>{tx("Not on DataChat yet? Save their details on this device")}</summary>
               {localFields}
               <button className="secondary" disabled={busy}>
-                Save contact
+               {tx("Save contact")}
               </button>
             </details>
           </>
@@ -4460,7 +4428,7 @@ function ContactModal({ user, db, save, close, setToast, initialCode = "", onAdd
         {!cloudConfigured && (
           <>
             {localFields}
-            <button className="primary">Add contact</button>
+            <button className="primary">{tx("Add contact")}</button>
           </>
         )}
       </form>
@@ -4496,25 +4464,25 @@ function Records({ db, save, user, setToast, messaging }) {
               {
                 id: uid("n"),
                 owner: user.id,
-                text: `${id} was verified`,
+                text: tx("{0} was verified", id),
                 date: new Date().toISOString(),
               },
             ]
           : d.notifications,
     }));
-    setToast("Transaction updated");
+    setToast(tx("Transaction updated"));
   };
   const del = (id) => {
-    if (confirm("Delete this transaction?"))
+    if (confirm(tx("Delete this transaction?")))
       save((d) => ({ ...d, records: d.records.filter((r) => r.id !== id) }));
   };
   const exportCsv = async () => {
-    if (!all.length) return setToast("No transactions to export yet");
+    if (!all.length) return setToast(tx("No transactions to export yet"));
     try {
       const done = await saveFile(`datachat-${today()}.csv`, recordsToCsv(all), "text/csv;charset=utf-8");
-      if (done === "downloaded") setToast(`Exported ${all.length} transaction${all.length === 1 ? "" : "s"}`);
+      if (done === "downloaded") setToast(tx("Exported {0} transaction{1}", all.length, all.length === 1 ? "" : "s"));
     } catch (error) {
-      setToast(`Export failed: ${error.message}`);
+      setToast(tx("Export failed: {0}", error.message));
     }
   };
   const importCsv = (e) => {
@@ -4529,13 +4497,13 @@ function Records({ db, save, user, setToast, messaging }) {
           existingIds: db.records.map((r) => r.id),
           today: today(),
         });
-        if (!imported.length) throw new Error("No transactions found in this file.");
+        if (!imported.length) throw new Error(tx("No transactions found in this file."));
         save((d) => ({ ...d, records: [...d.records, ...imported] }));
         setToast(
-          `${imported.length} records imported${skipped ? `, ${skipped} empty rows skipped` : ""}`,
+          tx("{0} records imported{1}", imported.length, skipped ? `, ${skipped} empty rows skipped` : ""),
         );
       })
-      .catch((error) => setToast(`Import failed: ${error.message}`));
+      .catch((error) => setToast(tx("Import failed: {0}", error.message)));
   };
   const groups = group
     ? Object.entries(
@@ -4548,32 +4516,32 @@ function Records({ db, save, user, setToast, messaging }) {
   return (
     <div className="page">
       <Header
-        title="Transactions"
-        sub="Review, verify and reconcile international transfers"
+        title={tx("Transactions")}
+        sub={tx("Review, verify and reconcile international transfers")}
         actions={
           <>
             <label className="secondary file">
               <Icon name="Upload" />
-              Import
+             {tx("Import")}
               <input type="file" accept=".csv" onChange={importCsv} />
             </label>
             <button className="secondary" onClick={exportCsv}>
               <Icon name="Download" />
-              Export
+             {tx("Export")}
             </button>
             <button className="secondary" onClick={() => window.dispatchEvent(new CustomEvent("datachat:scan-receipt"))}>
               <Icon name="ScanLine" />
-              Confirm a payment
+             {tx("Confirm a payment")}
             </button>
             {cloudConfigured && (
               <button className="secondary" onClick={() => setOpeningSeal(true)}>
                 <Icon name="LockKeyholeOpen" />
-                Open locked transfer
+               {tx("Open locked transfer")}
               </button>
             )}
             <button className="primary" onClick={() => setEdit({})}>
               <Icon name="Plus" />
-              New record
+             {tx("New record")}
             </button>
           </>
         }
@@ -4586,7 +4554,7 @@ function Records({ db, save, user, setToast, messaging }) {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search ID, people or account"
+            placeholder={tx("Search ID, people or account")}
           />
         </div>
         <div className="chips">
@@ -4596,7 +4564,7 @@ function Records({ db, save, user, setToast, messaging }) {
               className={filter === x ? "on" : ""}
               onClick={() => setFilter(x)}
             >
-              {x}
+              {tx(x)}
             </button>
           ))}
         </div>
@@ -4605,11 +4573,11 @@ function Records({ db, save, user, setToast, messaging }) {
           onClick={() => setGroup(!group)}
         >
           <Icon name="Layers3" />
-          Group by country
+         {tx("Group by country")}
         </button>
         <button className="secondary review" onClick={() => setReview(true)}>
           <Icon name="ClipboardCheck" />
-          Review queue{" "}
+         {tx("Review queue")}{" "}
           <span>{all.filter((x) => x.tag === "Pending review").length}</span>
         </button>
       </div>
@@ -4617,13 +4585,13 @@ function Records({ db, save, user, setToast, messaging }) {
         <table>
           <thead>
             <tr>
-              <th>Reference</th>
-              <th>Sender → Receiver</th>
-              <th>Route</th>
-              <th>Amount</th>
-              <th>Date</th>
-              <th>Status</th>
-              <th>Security</th>
+              <th>{tx("Reference")}</th>
+              <th>{tx("Sender → Receiver")}</th>
+              <th>{tx("Route")}</th>
+              <th>{tx("Amount")}</th>
+              <th>{tx("Date")}</th>
+              <th>{tx("Status")}</th>
+              <th>{tx("Security")}</th>
               <th></th>
             </tr>
           </thead>
@@ -4635,7 +4603,7 @@ function Records({ db, save, user, setToast, messaging }) {
                     <td colSpan="8">
                       <Icon name="MapPin" />
                       {name}
-                      <span>{items.length} transfers</span>
+                      <span>{items.length} {tx("transfers")}</span>
                     </td>
                   </tr>
                 )}
@@ -4658,8 +4626,8 @@ function Records({ db, save, user, setToast, messaging }) {
         {!rows.length && (
           <Empty
             icon="SearchX"
-            title="No matching transactions"
-            text="Try changing your filters or create a new record."
+            title={tx("No matching transactions")}
+            text={tx("Try changing your filters or create a new record.")}
           />
         )}
       </div>
@@ -4724,27 +4692,27 @@ function Stats({ records }) {
     <div className="stats">
       <Stat
         icon="WalletCards"
-        label="Total volume"
+        label={tx("Total volume")}
         value={money(records.reduce((a, x) => a + x.amount, 0))}
-        note={`${records.length} transactions`}
+        note={tx("{0} transactions", records.length)}
       />
       <Stat
         icon="BadgeCheck"
-        label="Completed"
+        label={tx("Completed")}
         value={money(completed.reduce((a, x) => a + x.amount, 0))}
-        note={`${completed.length} cleared`}
+        note={tx("{0} cleared", completed.length)}
       />
       <Stat
         icon="Clock3"
-        label="Awaiting review"
+        label={tx("Awaiting review")}
         value={pending.length}
-        note="Manual approval required"
+        note={tx("Manual approval required")}
       />
       <Stat
         icon="Globe2"
-        label="Active routes"
+        label={tx("Active routes")}
         value={new Set(records.map((x) => x.from + "-" + x.to)).size}
-        note="International corridors"
+        note={tx("International corridors")}
       />
     </div>
   );
@@ -4768,7 +4736,7 @@ function RecordRow({ r, edit, del, update, handoff, share, deliver }) {
     <tr>
       <td>
         <b className="mono">{r.id}</b>
-        <small>{r.category}</small>
+        <small>{tx(r.category)}</small>
       </td>
       <td>
         <b>{r.sender}</b>
@@ -4782,44 +4750,44 @@ function RecordRow({ r, edit, del, update, handoff, share, deliver }) {
       </td>
       <td>
         <b className="mono">{money(r.amount, r.currency)}</b>
-        <small>Rate {r.rate}</small>
+        <small>{tx("Rate")} {r.rate}</small>
       </td>
       <td>{r.date}</td>
       <td>
-        <span className={"badge " + r.status.toLowerCase()}>{r.status}</span>
-        <small>{r.tag}</small>
-        {r.creditLineId && <small className="credit-chip">On {r.creditSender ? `${r.creditSender}'s` : "a sender's"} credit</small>}
+        <span className={"badge " + r.status.toLowerCase()}>{tx(r.status)}</span>
+        <small>{r.tag ? tx(r.tag) : ""}</small>
+        {r.creditLineId && <small className="credit-chip">{tx("On")} {r.creditSender ? `${r.creditSender}'s` : tx("a sender's")} {tx("credit")}</small>}
       </td>
       <td>
         <button
           className="key"
-          title="Copy security key"
-          aria-label="Copy security key"
+          title={tx("Copy security key")}
+          aria-label={tx("Copy security key")}
           onClick={() => navigator.clipboard?.writeText(r.key)}
         >
           <Icon name="KeyRound" size={14} />
           {/* Masked so the key is not readable over a shoulder; copying still works. */}
-          {r.key ? `••••${String(r.key).slice(-2)}` : "Generate"}
+          {r.key ? `••••${String(r.key).slice(-2)}` : tx("Generate")}
         </button>
         <button className="handoff-link" onClick={handoff}>
           {r.handoffStatus === "Cash released"
-            ? "Cash released"
-            : "Cash handoff"}
+            ? tx("Cash released")
+            : tx("Cash handoff")}
         </button>
       </td>
       <td>
         <div className="row-actions">
-          <button title="Share record" onClick={share}>
+          <button title={tx("Share record")} onClick={share}>
             <Icon name="Share2" />
           </button>
           {deliver && (
-            <button title={r.creditLineId ? "Delivered on credit" : "Deliver on credit"} aria-label="Deliver on credit" className={r.creditLineId ? "on" : ""} onClick={deliver}>
+            <button title={r.creditLineId ? tx("Delivered on credit") : tx("Deliver on credit")} aria-label={tx("Deliver on credit")} className={r.creditLineId ? "on" : ""} onClick={deliver}>
               <Icon name="Wallet" />
             </button>
           )}
           {r.tag === "Pending review" && (
             <button
-              title="Approve"
+              title={tx("Approve")}
               onClick={() =>
                 update(r.id, { status: "Completed", tag: "Verified" })
               }
@@ -4827,10 +4795,10 @@ function RecordRow({ r, edit, del, update, handoff, share, deliver }) {
               <Icon name="Check" />
             </button>
           )}
-          <button title="Edit" onClick={edit}>
+          <button title={tx("Edit")} onClick={edit}>
             <Icon name="Pencil" />
           </button>
-          <button title="Delete" onClick={del}>
+          <button title={tx("Delete")} onClick={del}>
             <Icon name="Trash2" />
           </button>
         </div>
@@ -4882,7 +4850,7 @@ function TransactionChatCard({ message, db, save, user, setToast }) {
   const add = () => {
     if (existingRecord)
       return setToast(
-        `Transaction ${data.reference} already exists. No duplicate was added.`,
+        tx("Transaction {0} already exists. No duplicate was added.", data.reference),
       );
     const record = {
       id: `COPY-${data.reference}-${Date.now().toString(36).slice(-4)}`,
@@ -4907,7 +4875,7 @@ function TransactionChatCard({ message, db, save, user, setToast }) {
       importedFromMessage: message.id,
     };
     save((d) => ({ ...d, records: [record, ...d.records] }));
-    setToast(`${data.reference} added to your transactions`);
+    setToast(tx("{0} added to your transactions", data.reference));
   };
   return (
     <motion.article
@@ -4930,8 +4898,8 @@ function TransactionChatCard({ message, db, save, user, setToast }) {
           aria-expanded={expanded}
           aria-label={
             expanded
-              ? "Collapse transaction details"
-              : "Expand transaction details"
+              ? tx("Collapse transaction details")
+              : tx("Expand transaction details")
           }
         >
           <Icon name={expanded ? "ChevronUp" : "ChevronDown"} />
@@ -4941,46 +4909,46 @@ function TransactionChatCard({ message, db, save, user, setToast }) {
         {qr && (
           <img
             src={qr}
-            alt={`QR code for transaction ${data.reference}`}
+            alt={tx("QR code for transaction {0}", data.reference)}
             loading="lazy"
           />
         )}
         <dl>
           <div>
-            <dt>Receiver</dt>
+            <dt>{tx("Receiver")}</dt>
             <dd>{data.receiver}</dd>
           </div>
           <div>
-            <dt>Amount</dt>
+            <dt>{tx("Amount")}</dt>
             <dd>
               {data.amount} {data.currency}
             </dd>
           </div>
           <div>
-            <dt>Route</dt>
+            <dt>{tx("Route")}</dt>
             <dd>
               {data.from} → {data.to}
             </dd>
           </div>
           <div>
-            <dt>Security key</dt>
+            <dt>{tx("Security key")}</dt>
             <dd className="security-private">
               <span className="mono">
                 {data.securityKey
                   ? keyVisible
                     ? data.securityKey
                     : "••••••"
-                  : "Not generated"}
+                  : tx("Not generated")}
               </span>
               {data.securityKey && (
                 <button
                   onClick={() => setKeyVisible((x) => !x)}
                   aria-label={
-                    keyVisible ? "Hide security key" : "Reveal security key"
+                    keyVisible ? tx("Hide security key") : tx("Reveal security key")
                   }
                 >
                   <Icon name={keyVisible ? "EyeOff" : "Eye"} />
-                  {keyVisible ? "Hide" : "Reveal"}
+                  {keyVisible ? tx("Hide") : tx("Reveal")}
                 </button>
               )}
             </dd>
@@ -4992,7 +4960,7 @@ function TransactionChatCard({ message, db, save, user, setToast }) {
         onClick={add}
       >
         <Icon name={existingRecord ? "CircleCheck" : "PlusCircle"} />
-        {existingRecord ? "Already in transactions" : "Add to my transactions"}
+        {existingRecord ? tx("Already in transactions") : tx("Add to my transactions")}
       </button>
     </motion.article>
   );
@@ -5015,9 +4983,9 @@ function ShareRecordModal({ record, db, save, user, close, setToast, messaging }
     // The Android app has no navigator.share: use its share sheet instead.
     if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("Share")) {
       try {
-        await NativeShare.share({ title: `DataChat ${record.id}`, text, dialogTitle: "Share transaction" });
+        await NativeShare.share({ title: tx("DataChat {0}", record.id), text, dialogTitle: "Share transaction" });
       } catch (e) {
-        if (!/cancel/i.test(String(e?.message || e))) setToast("Sharing failed; use Copy or Save instead");
+        if (!/cancel/i.test(String(e?.message || e))) setToast(tx("Sharing failed; use Copy or Save instead"));
       }
       return;
     }
@@ -5032,19 +5000,19 @@ function ShareRecordModal({ record, db, save, user, close, setToast, messaging }
         navigator.canShare?.({ files: [qrFile] })
       )
         await navigator.share({
-          title: `DataChat ${record.id}`,
+          title: tx("DataChat {0}", record.id),
           text,
           files: [qrFile],
         });
       else if (navigator.share)
-        await navigator.share({ title: `DataChat ${record.id}`, text });
+        await navigator.share({ title: tx("DataChat {0}", record.id), text });
       else {
         await navigator.clipboard.writeText(text);
-        setToast("Record copied because device sharing is unavailable");
+        setToast(tx("Record copied because device sharing is unavailable"));
       }
     } catch (e) {
       if (e.name !== "AbortError")
-        setToast("Sharing failed; use Copy text or Download instead");
+        setToast(tx("Sharing failed; use Copy text or Download instead"));
     }
   };
   // Sends the locked code in chat; only the receiver can open it.
@@ -5061,18 +5029,18 @@ function ShareRecordModal({ record, db, save, user, close, setToast, messaging }
     save((d) => ({ ...d, messages: [...d.messages, message] }));
     try {
       await sendDirectMessage(contact.remoteUserId, message);
-      setToast(`Locked transfer sent to ${contact.name}`);
+      setToast(tx("Locked transfer sent to {0}", contact.name));
       close();
     } catch (error) {
-      setToast(`Sending failed: ${error.message}`);
+      setToast(tx("Sending failed: {0}", error.message));
     }
   };
   const sendToContact = () => {
     const contact = db.contacts.find(
       (x) => x.id === contactId && x.owner === user.id,
     );
-    if (!contact) return setToast("Choose a contact first");
-    if (contact.blocked) return setToast("This member is blocked");
+    if (!contact) return setToast(tx("Choose a contact first"));
+    if (contact.blocked) return setToast(tx("This member is blocked"));
     const remote = Boolean(contact.remoteUserId);
     const message = {
       id: remote ? crypto.randomUUID() : uid("m"),
@@ -5093,28 +5061,28 @@ function ShareRecordModal({ record, db, save, user, close, setToast, messaging }
     // Previously this only saved the message on this device: a DataChat
     // member never received it. It now goes through the outbox.
     if (remote) messaging?.queueMessage(contact.remoteUserId, message);
-    setToast(`${record.id} sent to ${contact.name}`);
+    setToast(tx("{0} sent to {1}", record.id, contact.name));
     close();
   };
   const contacts = db.contacts.filter((x) => x.owner === user.id && !x.blocked && !x.deletedAt);
   const live = db.records.find((r) => r.id === record.id) || record;
   return (
-    <Modal title="Share transaction" close={close} wide>
+    <Modal title={tx("Share transaction")} close={close} wide>
       <div className="share-v2">
         <div className="share-head">
           <div>
             <b>{record.id}</b>
             <span>
-              {money(record.amount, record.currency)} · to {record.receiver || "receiver"}
+              {money(record.amount, record.currency)} {tx("· to")} {record.receiver || "receiver"}
             </span>
           </div>
-          <span className={`badge ${String(live.status || "").toLowerCase()}`}>{live.tag === "Received" ? "Received" : live.status}</span>
+          <span className={`badge ${String(live.status || "").toLowerCase()}`}>{live.tag === "Received" ? tx("Received") : live.status}</span>
         </div>
-        <div className="seg-tabs share-tabs" role="tablist" aria-label="How to share">
+        <div className="seg-tabs share-tabs" role="tablist" aria-label={tx("How to share")}>
           {[
-            ["confirm", "CheckCircle2", "Confirm"],
-            ["lock", "LockKeyhole", "Lock"],
-            ["plain", "Share2", "Plain"],
+            ["confirm", "CheckCircle2", tx("Confirm")],
+            ["lock", "LockKeyhole", tx("Lock")],
+            ["plain", "Share2", tx("Plain")],
           ].map(([key, icon, label]) => (
             <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "active" : ""} onClick={() => setTab(key)}>
               <Icon name={icon} size={15} />
@@ -5125,7 +5093,7 @@ function ShareRecordModal({ record, db, save, user, close, setToast, messaging }
 
         {tab === "confirm" && (
           <div className="share-pane">
-            <p className="share-lead">Get the receiver's confirmation that the money arrived. They see only the reference and amount.</p>
+            <p className="share-lead">{tx("Get the receiver's confirmation that the money arrived. They see only the reference and amount.")}</p>
             {cloudConfigured && <ReceiptRequestSection record={record} contacts={contacts} setToast={setToast} />}
             <InPersonReceiptSection record={live} user={user} save={save} setToast={setToast} />
           </div>
@@ -5133,7 +5101,7 @@ function ShareRecordModal({ record, db, save, user, close, setToast, messaging }
 
         {tab === "lock" && (
           <div className="share-pane">
-            <p className="share-lead">Send the pickup details so only the receiver can open them, with their own fingerprint.</p>
+            <p className="share-lead">{tx("Send the pickup details so only the receiver can open them, with their own fingerprint.")}</p>
             {cloudConfigured ? (
               <LockedShareSection
                 reference={record.id}
@@ -5143,7 +5111,7 @@ function ShareRecordModal({ record, db, save, user, close, setToast, messaging }
                 setToast={setToast}
               />
             ) : (
-              <p className="muted">Locked transfers need a DataChat account.</p>
+              <p className="muted">{tx("Locked transfers need a DataChat account.")}</p>
             )}
           </div>
         )}
@@ -5153,18 +5121,18 @@ function ShareRecordModal({ record, db, save, user, close, setToast, messaging }
             <div className="premium-note share-warning">
               <Icon name="TriangleAlert" />
               <div>
-                <b>Everything is visible</b>
-                <small>Anyone who sees this QR or text can read every detail, including the security key. Use Lock for sensitive transfers.</small>
+                <b>{tx("Everything is visible")}</b>
+                <small>{tx("Anyone who sees this QR or text can read every detail, including the security key. Use Lock for sensitive transfers.")}</small>
               </div>
             </div>
-            <div className="qr share-card">{qr && <img src={qr} alt={`QR code for ${record.id}`} />}</div>
+            <div className="qr share-card">{qr && <img src={qr} alt={tx("QR code for {0}", record.id)} />}</div>
             <label className="share-text">
-              Transaction text
+             {tx("Transaction text")}
               <textarea readOnly value={text} />
             </label>
             <div className="contact-send">
-              <Select aria-label="Send to a contact" value={contactId} onChange={(e) => setContactId(e.target.value)}>
-                <option value="">Choose a contact…</option>
+              <Select aria-label={tx("Send to a contact")} value={contactId} onChange={(e) => setContactId(e.target.value)}>
+                <option value="">{tx("Choose a contact…")}</option>
                 {contacts.map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.name}
@@ -5173,31 +5141,31 @@ function ShareRecordModal({ record, db, save, user, close, setToast, messaging }
               </Select>
               <button className="primary" onClick={sendToContact} disabled={!contactId}>
                 <Icon name="MessageCircle" />
-                Send in chat
+               {tx("Send in chat")}
               </button>
             </div>
             <div className="share-actions">
               <button className="secondary" onClick={share}>
                 <Icon name="Share2" />
-                Share
+               {tx("Share")}
               </button>
               <button
                 className="secondary"
                 onClick={async () => {
                   try {
                     await navigator.clipboard.writeText(text);
-                    setToast("Transaction text copied");
+                    setToast(tx("Transaction text copied"));
                   } catch {
-                    setToast("Copy isn't available here. Use Share instead.");
+                    setToast(tx("Copy isn't available here. Use Share instead."));
                   }
                 }}
               >
                 <Icon name="Copy" />
-                Copy
+               {tx("Copy")}
               </button>
               <button className="secondary" onClick={() => downloadText(`${record.id}.txt`, text)}>
                 <Icon name="Download" />
-                Save .txt
+               {tx("Save .txt")}
               </button>
             </div>
           </div>
@@ -5232,50 +5200,50 @@ function RecordModal({ record, user, save, close, setToast }) {
           ? [obj, ...d.records]
           : d.records.map((x) => (x.id === obj.id ? obj : x)),
       }));
-      setToast(isNew ? "Transaction created" : "Transaction saved");
+      setToast(isNew ? tx("Transaction created") : tx("Transaction saved"));
       close();
     };
   return (
     <Modal
-      title={isNew ? "New transaction" : "Edit transaction"}
+      title={isNew ? tx("New transaction") : tx("Edit transaction")}
       close={close}
       wide
     >
       <form className="form grid" onSubmit={submit}>
         <label>
-          Sender name
+         {tx("Sender name")}
           <input name="sender" required defaultValue={record.sender} />
         </label>
         <label>
-          Sender phone
+         {tx("Sender phone")}
           <PhoneInput name="senderPhone" required defaultValue={record.senderPhone} country={record.from} countryField="from" />
         </label>
         <label>
-          From country
+         {tx("From country")}
           <Select name="from" defaultValue={record.from}>
             {countries.map((x) => (
-              <option key={x}>{x}</option>
+              <option key={x} value={x}>{tx(x)}</option>
             ))}
           </Select>
         </label>
         <label>
-          Receiver name
+         {tx("Receiver name")}
           <input name="receiver" required defaultValue={record.receiver} />
         </label>
         <label>
-          Receiver phone
+         {tx("Receiver phone")}
           <PhoneInput name="receiverPhone" required defaultValue={record.receiverPhone} country={record.to} countryField="to" />
         </label>
         <label>
-          To country
+         {tx("To country")}
           <Select name="to" defaultValue={record.to}>
             {countries.map((x) => (
-              <option key={x}>{x}</option>
+              <option key={x} value={x}>{tx(x)}</option>
             ))}
           </Select>
         </label>
         <label>
-          Amount
+         {tx("Amount")}
           <input
             name="amount"
             type="number"
@@ -5286,7 +5254,7 @@ function RecordModal({ record, user, save, close, setToast }) {
           />
         </label>
         <label>
-          Currency
+         {tx("Currency")}
           <Select name="currency" defaultValue={record.currency || "USD"}>
             {currencies.map((x) => (
               <option key={x}>{x}</option>
@@ -5294,7 +5262,7 @@ function RecordModal({ record, user, save, close, setToast }) {
           </Select>
         </label>
         <label>
-          Exchange rate
+         {tx("Exchange rate")}
           <input
             name="rate"
             type="number"
@@ -5304,11 +5272,11 @@ function RecordModal({ record, user, save, close, setToast }) {
           />
         </label>
         <label>
-          Bank account
+         {tx("Bank account")}
           <input name="account" defaultValue={record.account} />
         </label>
         <label>
-          Category
+         {tx("Category")}
           <Select name="category" defaultValue={record.category}>
             {[
               "Remittance",
@@ -5320,12 +5288,12 @@ function RecordModal({ record, user, save, close, setToast }) {
               "Donation",
               "Other",
             ].map((x) => (
-              <option key={x}>{x}</option>
+              <option key={x} value={x}>{tx(x)}</option>
             ))}
           </Select>
         </label>
         <label>
-          Transaction date
+         {tx("Transaction date")}
           <input
             name="date"
             type="date"
@@ -5333,15 +5301,15 @@ function RecordModal({ record, user, save, close, setToast }) {
           />
         </label>
         <label>
-          Status
+         {tx("Status")}
           <Select name="status" defaultValue={record.status || "Draft"}>
             {["Draft", "Pending", "Completed", "Cancelled"].map((x) => (
-              <option key={x}>{x}</option>
+              <option key={x} value={x}>{tx(x)}</option>
             ))}
           </Select>
         </label>
         <label>
-          Tag
+         {tx("Tag")}
           <Select name="tag" defaultValue={record.tag || ""}>
             {[
               "",
@@ -5352,12 +5320,12 @@ function RecordModal({ record, user, save, close, setToast }) {
               "On hold",
               "Approved",
             ].map((x) => (
-              <option key={x || "none"}>{x}</option>
+              <option key={x || "none"} value={x}>{x ? tx(x) : ""}</option>
             ))}
           </Select>
         </label>
         <label>
-          Security key
+         {tx("Security key")}
           <div className="input-action">
             <input
               name="key"
@@ -5369,15 +5337,15 @@ function RecordModal({ record, user, save, close, setToast }) {
           </div>
         </label>
         <label className="full">
-          Remark
+         {tx("Remark")}
           <textarea name="remark" defaultValue={record.remark} />
         </label>
         <div className="full modal-actions">
           <button type="button" className="secondary" onClick={close}>
-            Cancel
+           {tx("Cancel")}
           </button>
           <button className="primary">
-            {isNew ? "Create transaction" : "Save changes"}
+            {isNew ? tx("Create transaction") : tx("Save changes")}
           </button>
         </div>
       </form>
@@ -5400,7 +5368,7 @@ function HandoffModal({ record, close, confirm, setToast }) {
   const verify = () => {
     if (!claimCodeMatches(presented, record)) {
       setError(
-        "Code does not match this transfer and receiver. Do not release cash.",
+        tx("Code does not match this transfer and receiver. Do not release cash."),
       );
       return;
     }
@@ -5424,23 +5392,23 @@ function HandoffModal({ record, close, confirm, setToast }) {
       const value = await scanner.scanFile(file, false);
       setPresented(value);
       setError("");
-      setToast("QR code read. Confirm to validate it.");
+      setToast(tx("QR code read. Confirm to validate it."));
       scanner.clear();
     } catch {
-      setError("No readable DataChat QR code was found in that image.");
+      setError(tx("No readable DataChat QR code was found in that image."));
     }
   };
   return (
-    <Modal title="Secure cash handoff" close={close} wide>
+    <Modal title={tx("Secure cash handoff")} close={close} wide>
       <div className="handoff-grid">
         <section className="claim-card">
-          <span className="eyebrow">RECEIVER CLAIM</span>
+          <span className="eyebrow">{tx("RECEIVER CLAIM")}</span>
           <h3>{record.receiver}</h3>
           <p>
             {record.id} · {money(record.amount, record.currency)}
           </p>
           {qr && (
-            <img src={qr} alt={`Cash handoff QR code for ${record.receiver}`} />
+            <img src={qr} alt={tx("Cash handoff QR code for {0}", record.receiver)} />
           )}
           <code>{claimCode}</code>
           <div className="claim-actions">
@@ -5448,38 +5416,36 @@ function HandoffModal({ record, close, confirm, setToast }) {
               className="secondary"
               onClick={() => {
                 navigator.clipboard?.writeText(claimCode);
-                setToast("Receiver claim code copied");
+                setToast(tx("Receiver claim code copied"));
               }}
             >
               <Icon name="Copy" />
-              Copy text
+             {tx("Copy text")}
             </button>
             <button className="secondary" onClick={download}>
               <Icon name="FileDown" />
-              Download .txt
+             {tx("Download .txt")}
             </button>
           </div>
           <small>
-            Give this QR or text code only to {record.receiver}. The six-digit
-            secret remains bound to their name and this transfer.
+           {tx("Give this QR or text code only to")} {record.receiver}{tx(". The six-digit secret remains bound to their name and this transfer.")}
           </small>
         </section>
         <section className="verify-card">
-          <span className="eyebrow">CASH AGENT CHECK</span>
-          <h3>Verify before releasing cash</h3>
+          <span className="eyebrow">{tx("CASH AGENT CHECK")}</span>
+          <h3>{tx("Verify before releasing cash")}</h3>
           <p>
-            Ask the receiver to present their complete DataChat claim code. The
-            receiver name and transfer reference must match.
+           {tx("Ask the receiver to present their complete DataChat claim code. The receiver name and transfer reference must match.")}
           </p>
           <label>
-            Presented text code
+           {tx("Presented text code")}
             <textarea
               value={presented}
               onChange={(e) => {
                 setPresented(e.target.value);
                 setError("");
               }}
-              placeholder="Paste or type the receiver's full DC1-… code"
+              placeholder={tx("Paste or type the receiver's full DC1-… code")}
             />
           </label>
           <div id="qr-file-reader" className="qr-reader" />
@@ -5496,17 +5462,16 @@ function HandoffModal({ record, close, confirm, setToast }) {
             onClick={() => fileRef.current?.click()}
           >
             <Icon name="ScanQrCode" />
-            Scan or photograph QR
+           {tx("Scan or photograph QR")}
           </button>
           {error && <div className="error">{error}</div>}
           <button className="primary full-btn" onClick={verify}>
             <Icon name="ShieldCheck" />
-            Validate and release cash
+           {tx("Validate and release cash")}
           </button>
           <small className="warning">
             <Icon name="TriangleAlert" />
-            Never release cash from a screenshot or six-digit number alone;
-            validate the complete receiver-bound code.
+           {tx("Never release cash from a screenshot or six-digit number alone; validate the complete receiver-bound code.")}
           </small>
         </section>
       </div>
@@ -5515,7 +5480,7 @@ function HandoffModal({ record, close, confirm, setToast }) {
 }
 function Review({ records, close, update }) {
   return (
-    <Modal title={`Review queue (${records.length})`} close={close} wide>
+    <Modal title={tx("Review queue ({0})", records.length)} close={close} wide>
       <div className="review-list">
         {records.map((r) => (
           <article>
@@ -5525,7 +5490,7 @@ function Review({ records, close, update }) {
                 {r.sender} → {r.receiver}
               </h3>
               <p>
-                {r.from} to {r.to} · {money(r.amount, r.currency)} · {r.date}
+                {r.from} {tx("to")} {r.to} · {money(r.amount, r.currency)} · {r.date}
               </p>
               <small>{r.remark}</small>
             </div>
@@ -5535,7 +5500,7 @@ function Review({ records, close, update }) {
                 onClick={() => update(r.id, { tag: "Flagged" })}
               >
                 <Icon name="X" />
-                Reject
+               {tx("Reject")}
               </button>
               <button
                 className="primary"
@@ -5544,7 +5509,7 @@ function Review({ records, close, update }) {
                 }
               >
                 <Icon name="Check" />
-                Approve
+               {tx("Approve")}
               </button>
             </div>
           </article>
@@ -5552,8 +5517,8 @@ function Review({ records, close, update }) {
         {!records.length && (
           <Empty
             icon="ClipboardCheck"
-            title="Review queue is clear"
-            text="Pending transactions will appear here."
+            title={tx("Review queue is clear")}
+            text={tx("Pending transactions will appear here.")}
           />
         )}
       </div>
@@ -5594,8 +5559,8 @@ function Reports({ db, user, setToast }) {
   return (
     <div className="page">
       <Header
-        title="Reports"
-        sub="A clear view of transaction performance and transfer corridors"
+        title={tx("Reports")}
+        sub={tx("A clear view of transaction performance and transfer corridors")}
       />
       <Stats records={rows} />
       {cloudConfigured && <CreditReportsSection setToast={setToast} />}
@@ -5603,10 +5568,10 @@ function Reports({ db, user, setToast }) {
         <section className="panel chart-wide">
           <div className="panel-title">
             <div>
-              <h2>Completed volume</h2>
-              <p>Monthly transaction value for 2026</p>
+              <h2>{tx("Completed volume")}</h2>
+              <p>{tx("Monthly transaction value for 2026")}</p>
             </div>
-            <span className="badge completed">Live data</span>
+            <span className="badge completed">{tx("Live data")}</span>
           </div>
           <ResponsiveContainer width="100%" height={280}>
             <BarChart data={monthly}>
@@ -5626,8 +5591,8 @@ function Reports({ db, user, setToast }) {
         <section className="panel">
           <div className="panel-title">
             <div>
-              <h2>By category</h2>
-              <p>Share of transfer volume</p>
+              <h2>{tx("By category")}</h2>
+              <p>{tx("Share of transfer volume")}</p>
             </div>
           </div>
           <ResponsiveContainer width="100%" height={220}>
@@ -5666,8 +5631,8 @@ function Reports({ db, user, setToast }) {
       <section className="panel corridors">
         <div className="panel-title">
           <div>
-            <h2>Transfer corridors</h2>
-            <p>Activity grouped by sender country</p>
+            <h2>{tx("Transfer corridors")}</h2>
+            <p>{tx("Activity grouped by sender country")}</p>
           </div>
         </div>
         {Object.entries(
@@ -5698,74 +5663,73 @@ function AdminConsole({ db, save, user, setToast }) {
       ...d,
       users: d.users.map((x) => (x.id === id ? { ...x, ...changes } : x)),
     }));
-    setToast("Account access updated");
+    setToast(tx("Account access updated"));
   };
   const saveConfig = (e) => {
     e.preventDefault();
     const values = Object.fromEntries(new FormData(e.currentTarget));
     save((d) => ({ ...d, adminConfig: values }));
-    setToast("Admin links saved");
+    setToast(tx("Admin links saved"));
   };
   return (
     <div className="page admin-page">
       <Header
-        title="Administration"
-        sub="Control account access, plans, payment links and cash codes"
+        title={tx("Administration")}
+        sub={tx("Control account access, plans, payment links and cash codes")}
         actions={
           <button className="primary" onClick={() => setCodeModal(true)}>
             <Icon name="TicketCheck" />
-            Generate access code
+           {tx("Generate access code")}
           </button>
         }
       />
       <div className="admin-privacy">
         <Icon name="LockKeyhole" />
         <div>
-          <b>Account metadata only</b>
+          <b>{tx("Account metadata only")}</b>
           <p>
-            This console intentionally cannot display private messages,
-            contacts, transactions, security keys, or user backups.
+           {tx("This console intentionally cannot display private messages, contacts, transactions, security keys, or user backups.")}
           </p>
         </div>
       </div>
       <div className="stats">
         <Stat
           icon="Users"
-          label="User accounts"
+          label={tx("User accounts")}
           value={users.length}
-          note="Excludes administrators"
+          note={tx("Excludes administrators")}
         />
         <Stat
           icon="UserCheck"
-          label="Active access"
+          label={tx("Active access")}
           value={
             users.filter((x) => (x.status || "active") === "active").length
           }
-          note="Can sign in"
+          note={tx("Can sign in")}
         />
         <Stat
           icon="Crown"
-          label="Pro accounts"
+          label={tx("Pro accounts")}
           value={users.filter((x) => x.plan === "Pro").length}
-          note="Premium access"
+          note={tx("Premium access")}
         />
         <Stat
           icon="TicketCheck"
-          label="Unused codes"
+          label={tx("Unused codes")}
           value={codes.filter((x) => x.status === "available").length}
-          note="Ready to redeem"
+          note={tx("Ready to redeem")}
         />
       </div>
       <section className="panel admin-links">
         <div className="panel-title">
           <div>
-            <h2>Repository, payment and support links</h2>
-            <p>These appear in the agreement and account-access experience.</p>
+            <h2>{tx("Repository, payment and support links")}</h2>
+            <p>{tx("These appear in the agreement and account-access experience.")}</p>
           </div>
         </div>
         <form className="admin-link-form" onSubmit={saveConfig}>
           <label>
-            Repository URL
+           {tx("Repository URL")}
             <input
               name="repositoryUrl"
               type="url"
@@ -5773,7 +5737,7 @@ function AdminConsole({ db, save, user, setToast }) {
             />
           </label>
           <label>
-            Online payment URL
+           {tx("Online payment URL")}
             <input
               name="paymentUrl"
               type="url"
@@ -5782,7 +5746,7 @@ function AdminConsole({ db, save, user, setToast }) {
             />
           </label>
           <label>
-            Support email
+           {tx("Support email")}
             <input
               name="supportEmail"
               type="email"
@@ -5791,17 +5755,16 @@ function AdminConsole({ db, save, user, setToast }) {
           </label>
           <button className="primary">
             <Icon name="Save" />
-            Save links
+           {tx("Save links")}
           </button>
         </form>
       </section>
       <section className="panel admin-section">
         <div className="panel-title">
           <div>
-            <h2>Account access</h2>
+            <h2>{tx("Account access")}</h2>
             <p>
-              Identity metadata and access controls—no private workspace
-              content.
+             {tx("Identity metadata and access controls—no private workspace content.")}
             </p>
           </div>
         </div>
@@ -5818,36 +5781,36 @@ function AdminConsole({ db, save, user, setToast }) {
                 <b>{account.name}</b>
                 <span>{account.email}</span>
                 <small>
-                  Joined{" "}
+                 {tx("Joined")}{" "}
                   {account.createdAt
                     ? new Date(account.createdAt).toLocaleDateString()
-                    : "before tracking"}{" "}
-                  · ID {account.id}
+                    : tx("before tracking")}{" "}
+                 {tx("· ID")} {account.id}
                 </small>
               </div>
               <label>
-                Plan
+               {tx("Plan")}
                 <Select
                   value={account.plan || "Free"}
                   onChange={(e) =>
                     updateUser(account.id, { plan: e.target.value })
                   }
                 >
-                  <option>Free</option>
-                  <option>Pro</option>
+                  <option value="Free">{tx("Free")}</option>
+                  <option value="Pro">{tx("Pro")}</option>
                 </Select>
               </label>
               <label>
-                Status
+               {tx("Status")}
                 <Select
                   value={account.status || "active"}
                   onChange={(e) =>
                     updateUser(account.id, { status: e.target.value })
                   }
                 >
-                  <option value="active">Active</option>
-                  <option value="pending">Pending</option>
-                  <option value="suspended">Suspended</option>
+                  <option value="active">{tx("Active")}</option>
+                  <option value="pending">{tx("Pending")}</option>
+                  <option value="suspended">{tx("Suspended")}</option>
                 </Select>
               </label>
             </article>
@@ -5857,10 +5820,9 @@ function AdminConsole({ db, save, user, setToast }) {
       <section className="panel admin-section">
         <div className="panel-title">
           <div>
-            <h2>Cash and invitation codes</h2>
+            <h2>{tx("Cash and invitation codes")}</h2>
             <p>
-              One-time codes issued after the administrator confirms payment or
-              eligibility.
+             {tx("One-time codes issued after the administrator confirms payment or eligibility.")}
             </p>
           </div>
         </div>
@@ -5873,7 +5835,7 @@ function AdminConsole({ db, save, user, setToast }) {
                   "badge " + (item.status === "available" ? "completed" : "")
                 }
               >
-                {item.status}
+                {tx(item.status)}
               </span>
               <b>{item.plan}</b>
               <span>
@@ -5933,46 +5895,46 @@ function AccessCodeModal({ save, close, setToast }) {
     close();
   };
   return (
-    <Modal title="Generate one-time access code" close={close}>
+    <Modal title={tx("Generate one-time access code")} close={close}>
       <form className="form" onSubmit={submit}>
         <div className="premium-note">
           <Icon name="ShieldCheck" />
           <div>
-            <b>Single redemption</b>
+            <b>{tx("Single redemption")}</b>
             <small>
-              The code becomes unusable after one successful registration.
+             {tx("The code becomes unusable after one successful registration.")}
             </small>
           </div>
         </div>
         <label>
-          Access plan
+         {tx("Access plan")}
           <Select name="plan">
-            <option>Free</option>
-            <option>Pro</option>
+            <option value="Free">{tx("Free")}</option>
+            <option value="Pro">{tx("Pro")}</option>
           </Select>
         </label>
         <label>
-          Payment method
+         {tx("Payment method")}
           <Select name="paymentMethod">
-            <option>Cash</option>
-            <option>Online payment</option>
-            <option>Complimentary invitation</option>
+            <option value="Cash">{tx("Cash")}</option>
+            <option value="Online payment">{tx("Online payment")}</option>
+            <option value="Complimentary invitation">{tx("Complimentary invitation")}</option>
           </Select>
         </label>
         <label>
-          Amount or receipt reference
-          <input name="amount" placeholder="e.g. 25 USD or receipt #1024" />
+         {tx("Amount or receipt reference")}
+          <input name="amount" placeholder={tx("e.g. 25 USD or receipt #1024")} />
         </label>
         <label>
-          Administrator note
+         {tx("Administrator note")}
           <textarea
             name="note"
-            placeholder="Optional internal reason for issuing this code."
+            placeholder={tx("Optional internal reason for issuing this code.")}
           />
         </label>
         <button className="primary">
           <Icon name="WandSparkles" />
-          Generate and copy code
+         {tx("Generate and copy code")}
         </button>
       </form>
     </Modal>
@@ -5995,7 +5957,7 @@ function BackupPanel({ db, save, user, setToast }) {
   });
   const createBackup = async (share) => {
     if (password.length < 8)
-      return setToast("Use a backup password of at least 8 characters");
+      return setToast(tx("Use a backup password of at least 8 characters"));
     setBusy(true);
     try {
       const encrypted = await encryptBackup(userBackup(), password);
@@ -6006,26 +5968,26 @@ function BackupPanel({ db, save, user, setToast }) {
       );
       if (share && navigator.share && navigator.canShare?.({ files: [file] }))
         await navigator.share({
-          title: "Encrypted DataChat backup",
-          text: "Store this encrypted backup safely.",
+          title: tx("Encrypted DataChat backup"),
+          text: tx("Store this encrypted backup safely."),
           files: [file],
         });
       else await saveFile(file.name, file);
-      setToast(share ? "Backup ready to share" : "Encrypted backup downloaded");
+      setToast(share ? tx("Backup ready to share") : tx("Encrypted backup downloaded"));
     } catch {
-      setToast("Backup could not be created");
+      setToast(tx("Backup could not be created"));
     } finally {
       setBusy(false);
     }
   };
   const storeRecoveryCopy = async () => {
     if (user.plan !== "Pro")
-      return setToast("Administrator recovery storage is a Pro feature");
+      return setToast(tx("Administrator recovery storage is a Pro feature"));
     if (password.length < 8)
-      return setToast("Use a backup password of at least 8 characters");
+      return setToast(tx("Use a backup password of at least 8 characters"));
     if (
       !confirm(
-        "Store an encrypted recovery copy with the administrator? The administrator cannot open it without your password.",
+        tx("Store an encrypted recovery copy with the administrator? The administrator cannot open it without your password."),
       )
     )
       return;
@@ -6051,19 +6013,19 @@ function BackupPanel({ db, save, user, setToast }) {
           ...(d.recoveryBackups || []).filter((x) => x.owner !== user.id),
         ],
       }));
-      setToast("Encrypted recovery copy stored in the admin vault");
+      setToast(tx("Encrypted recovery copy stored in the admin vault"));
     } catch {
-      setToast("Recovery copy could not be stored");
+      setToast(tx("Recovery copy could not be stored"));
     } finally {
       setBusy(false);
     }
   };
   const restore = async (file) => {
     if (!file || password.length < 8)
-      return setToast("Choose a backup and enter its password");
+      return setToast(tx("Choose a backup and enter its password"));
     if (
       !confirm(
-        "Restore this backup? Current workspace data for your account will be replaced.",
+        tx("Restore this backup? Current workspace data for your account will be replaced."),
       )
     )
       return;
@@ -6100,9 +6062,9 @@ function BackupPanel({ db, save, user, setToast }) {
           ...scoped(data.reports, "reporterId"),
         ],
       }));
-      setToast("Backup restored successfully");
+      setToast(tx("Backup restored successfully"));
     } catch {
-      setToast("Restore failed. Check the file and backup password.");
+      setToast(tx("Restore failed. Check the file and backup password."));
     } finally {
       setBusy(false);
     }
@@ -6111,40 +6073,37 @@ function BackupPanel({ db, save, user, setToast }) {
     <section className="panel backup-card">
       <div className="panel-title">
         <div>
-          <h2>Encrypted backup & recovery</h2>
+          <h2>{tx("Encrypted backup & recovery")}</h2>
           <p>
-            Export your entire private workspace without giving administrators
-            access.
+           {tx("Export your entire private workspace without giving administrators access.")}
           </p>
         </div>
         <Icon name="CloudCog" />
       </div>
       <label>
-        Backup password
+       {tx("Backup password")}
         <input
           type="password"
           minLength="8"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          placeholder="At least 8 characters"
+          placeholder={tx("At least 8 characters")}
         />
         <small>
-          This password is never stored. If you forget it, the backup cannot be
-          opened.
+         {tx("This password is never stored. If you forget it, the backup cannot be opened.")}
         </small>
       </label>
       {user.plan === "Pro" && (
         <label>
-          Password hint for recovery (optional)
+         {tx("Password hint for recovery (optional)")}
           <input
             value={passwordHint}
             onChange={(e) => setPasswordHint(e.target.value)}
             maxLength="80"
-            placeholder="A hint only—not the password"
+            placeholder={tx("A hint only—not the password")}
           />
           <small>
-            The administrator can see this hint but never receives your
-            password.
+           {tx("The administrator can see this hint but never receives your password.")}
           </small>
         </label>
       )}
@@ -6155,7 +6114,7 @@ function BackupPanel({ db, save, user, setToast }) {
           onClick={() => createBackup(false)}
         >
           <Icon name="Download" />
-          Save to phone
+         {tx("Save to phone")}
         </button>
         <button
           className="secondary"
@@ -6163,7 +6122,7 @@ function BackupPanel({ db, save, user, setToast }) {
           onClick={() => createBackup(true)}
         >
           <Icon name="Share2" />
-          Share to Drive or Gmail
+         {tx("Share to Drive or Gmail")}
         </button>
         <button
           className="secondary"
@@ -6171,7 +6130,7 @@ function BackupPanel({ db, save, user, setToast }) {
           onClick={() => fileRef.current?.click()}
         >
           <Icon name="History" />
-          Restore backup
+         {tx("Restore backup")}
         </button>
         {user.plan === "Pro" && (
           <button
@@ -6180,7 +6139,7 @@ function BackupPanel({ db, save, user, setToast }) {
             onClick={storeRecoveryCopy}
           >
             <Icon name="Vault" />
-            Store with admin
+           {tx("Store with admin")}
           </button>
         )}
         <input
@@ -6194,19 +6153,18 @@ function BackupPanel({ db, save, user, setToast }) {
       <div className="backup-scope">
         <Icon name="LockKeyhole" />
         <span>
-          Includes your records, contacts, messages, notifications, market
-          offers, and reports. AES-256-GCM encrypted on this device.
+         {tx("Includes your records, contacts, messages, notifications, market offers, and reports. AES-256-GCM encrypted on this device.")}
         </span>
       </div>
       {user.plan === "Pro" && (
         <div className="vault-status">
           <Icon name="ShieldCheck" />
           <span>
-            <b>Pro recovery vault</b>
+            <b>{tx("Pro recovery vault")}</b>
             <small>
               {(db.recoveryBackups || []).some((x) => x.owner === user.id)
-                ? `Encrypted copy stored ${new Date((db.recoveryBackups || []).find((x) => x.owner === user.id).createdAt).toLocaleDateString()}`
-                : "No administrator recovery copy stored yet"}
+                ? tx("Encrypted copy stored {0}", new Date((db.recoveryBackups || []).find((x) => x.owner === user.id).createdAt).toLocaleDateString())
+                : tx("No administrator recovery copy stored yet")}
             </small>
           </span>
         </div>
@@ -6247,7 +6205,7 @@ function Settings({ db, save, user, logout, setToast, onPlanChanged }) {
         setBillingBusy(false);
         return;
       }
-      if (!response.ok) throw new Error(result.error || "Checkout could not start.");
+      if (!response.ok) throw new Error(result.error || tx("Checkout could not start."));
       window.location.assign(result.url);
     } catch (error) {
       if (STRIPE_PAYMENT_LINK) {
@@ -6274,12 +6232,12 @@ function Settings({ db, save, user, logout, setToast, onPlanChanged }) {
               item.status === "available",
           );
       if (!match)
-        throw new Error("Code not found, expired, or already used.");
+        throw new Error(tx("Code not found, expired, or already used."));
       if (cloudConfigured) {
         // The redeem function records Pro server-side; confirm it stuck.
         const entitlement = await loadEntitlement(user.id);
         if (entitlement.plan !== "Pro")
-          throw new Error("The code was accepted but Pro could not be confirmed. Contact the administrator.");
+          throw new Error(tx("The code was accepted but Pro could not be confirmed. Contact the administrator."));
       }
       const now = new Date().toISOString();
       save((d) => ({
@@ -6304,7 +6262,7 @@ function Settings({ db, save, user, logout, setToast, onPlanChanged }) {
       }));
       onPlanChanged({ plan: "Pro", cashCodeId: match.id });
       event.currentTarget.reset();
-      setToast("Cash code accepted. DataChat Pro is now active.");
+      setToast(tx("Cash code accepted. DataChat Pro is now active."));
     } catch (error) {
       setBillingError(error.message);
     }
@@ -6312,7 +6270,7 @@ function Settings({ db, save, user, logout, setToast, onPlanChanged }) {
   const choosePhoto = async (file) => {
     if (!file) return;
     if (!file.type.startsWith("image/") || file.size > 2 * 1024 * 1024)
-      return setToast("Choose a JPG, PNG or WebP image under 2 MB");
+      return setToast(tx("Choose a JPG, PNG or WebP image under 2 MB"));
     try {
       const profilePhoto = cloudConfigured ? await uploadProfilePhoto(user.id, file) : await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(file); });
       save((d) => ({
@@ -6321,21 +6279,21 @@ function Settings({ db, save, user, logout, setToast, onPlanChanged }) {
           x.id === user.id ? { ...x, profilePhoto } : x,
         ),
       }));
-      setToast("Profile picture updated");
+      setToast(tx("Profile picture updated"));
     } catch (error) {
-      setToast(`Profile picture failed: ${error.message}`);
+      setToast(tx("Profile picture failed: {0}", error.message));
     }
   };
   return (
     <div className="page settings">
       <Header
-        title="Settings"
-        sub="Manage your workspace, appearance and privacy"
+        title={tx("Settings")}
+        sub={tx("Manage your workspace, appearance and privacy")}
       />
       <section className="profile panel">
         <div className="profile-photo-control">
           <UserAvatar person={user} large />
-          <label className="photo-button" title="Choose profile picture">
+          <label className="photo-button" title={tx("Choose profile picture")}>
             <Icon name="Camera" />
             <input
               type="file"
@@ -6357,14 +6315,14 @@ function Settings({ db, save, user, logout, setToast, onPlanChanged }) {
         <section className="panel">
           <div className="panel-title">
             <div>
-              <h2>Appearance</h2>
-              <p>Personalize your input experience</p>
+              <h2>{tx("Appearance")}</h2>
+              <p>{tx("Personalize your input experience")}</p>
             </div>
           </div>
           <Setting
             icon="Languages"
-            title="Ge'ez keyboard"
-            text="Show Ethiopic input tools in text fields"
+            title={tx("Ge'ez keyboard")}
+            text={tx("Show Ethiopic input tools in text fields")}
           >
             <label className="switch">
               <input
@@ -6380,48 +6338,48 @@ function Settings({ db, save, user, logout, setToast, onPlanChanged }) {
           </Setting>
           <Setting
             icon="Moon"
-            title="Dark appearance"
-            text="Optimized for clarity and low light"
+            title={tx("Dark appearance")}
+            text={tx("Optimized for clarity and low light")}
           >
-            <span className="badge completed">Active</span>
+            <span className="badge completed">{tx("Active")}</span>
           </Setting>
         </section>
         {cloudConfigured && <PasswordPanel user={user} setToast={setToast} />}
         {cloudConfigured && <PasskeyPanel setToast={setToast} />}
         <AppLockPanel setToast={setToast} />
+        <LanguagePanel />
         {cloudConfigured && <AccountPanel user={user} setToast={setToast} />}
         {user.role !== "admin" && (
           <BackupPanel db={db} save={save} user={user} setToast={setToast} />
         )}
         <section className="panel pro-card">
-          <span className="eyebrow">DATACHAT PRO</span>
-          <h2>Professional privileges</h2>
+          <span className="eyebrow">{tx("DATACHAT PRO")}</span>
+          <h2>{tx("Professional privileges")}</h2>
           <p>
-            Unlimited records, CSV portability, advanced reports, priority
-            support, and secure external backup readiness.
+           {tx("Unlimited records, CSV portability, advanced reports, priority support, and secure external backup readiness.")}
           </p>
           <ul>
             <li>
               <Icon name="Check" />
-              Unlimited transaction records
+             {tx("Unlimited transaction records")}
             </li>
             <li>
               <Icon name="Check" />
-              Approval workflows & audit trail
+             {tx("Approval workflows & audit trail")}
             </li>
             <li>
               <Icon name="Check" />
-              Advanced analytics and exports
+             {tx("Advanced analytics and exports")}
             </li>
           </ul>
           {user.trial && user.proUntil && (
             <div className="billing-active trial-active" role="status">
               <Icon name="Gift" />
               <span>
-                <b>Free Pro trial</b>
+                <b>{tx("Free Pro trial")}</b>
                 <small>
-                  All Pro features are unlocked until {new Date(user.proUntil).toLocaleDateString([], { dateStyle: "long" })}
-                  {` (${Math.max(0, Math.ceil((new Date(user.proUntil) - Date.now()) / 86400000))} days left)`}. Upgrade below to keep Pro after that.
+                 {tx("All Pro features are unlocked until")} {new Date(user.proUntil).toLocaleDateString([], { dateStyle: "long" })}
+                  {tx(" ({0} days left)", Math.max(0, Math.ceil((new Date(user.proUntil) - Date.now()) / 86400000)))}{tx(". Upgrade below to keep Pro after that.")}
                 </small>
               </span>
             </div>
@@ -6429,23 +6387,23 @@ function Settings({ db, save, user, logout, setToast, onPlanChanged }) {
           {user.plan === "Pro" && !user.trial ? (
             <div className="billing-active" role="status">
               <Icon name="BadgeCheck" />
-              <span><b>Pro is active</b><small>Your premium features are unlocked.</small></span>
+              <span><b>{tx("Pro is active")}</b><small>{tx("Your premium features are unlocked.")}</small></span>
             </div>
           ) : (
             <div className="billing-options">
               <div className="billing-choice">
                 <span className="billing-icon"><Icon name="CreditCard" /></span>
-                <div><b>Card subscription</b><small>{billing.priceLabel} · processed securely by Stripe</small></div>
+                <div><b>{tx("Card subscription")}</b><small>{billing.priceLabel} {tx("· processed securely by Stripe")}</small></div>
                 <button className="primary" disabled={billingBusy} onClick={startCardCheckout}>
-                  {billingBusy ? "Opening checkout…" : "Pay securely by card"}
+                  {billingBusy ? tx("Opening checkout…") : tx("Pay securely by card")}
                 </button>
               </div>
-              {!billing.configured && <p className="billing-note"><Icon name="Info" /> Card checkout is temporarily unavailable. You can still use an administrator cash code.</p>}
-              <div className="billing-divider"><span>or pay cash</span></div>
+              {!billing.configured && <p className="billing-note"><Icon name="Info" /> {tx("Card checkout is temporarily unavailable. You can still use an administrator cash code.")}</p>}
+              <div className="billing-divider"><span>{tx("or pay cash")}</span></div>
               <form className="cash-code-form" onSubmit={redeemCashCode}>
-                <label htmlFor="cash-code">Administrator activation code</label>
-                <div><input id="cash-code" name="cashCode" required autoComplete="one-time-code" placeholder="DC-ABC-123" /><button className="secondary">Activate Pro</button></div>
-                <small>Pay the administrator in cash, then enter the unique unused code you receive.</small>
+                <label htmlFor="cash-code">{tx("Administrator activation code")}</label>
+                <div><input id="cash-code" name="cashCode" required autoComplete="one-time-code" placeholder="DC-ABC-123" /><button className="secondary">{tx("Activate Pro")}</button></div>
+                <small>{tx("Pay the administrator in cash, then enter the unique unused code you receive.")}</small>
               </form>
               {billingError && <div className="error billing-error" role="alert">{billingError}</div>}
             </div>
@@ -6454,14 +6412,14 @@ function Settings({ db, save, user, logout, setToast, onPlanChanged }) {
         <section className="panel">
           <div className="panel-title">
             <div>
-              <h2>Privacy & legal</h2>
-              <p>How DataChat protects your workspace</p>
+              <h2>{tx("Privacy & legal")}</h2>
+              <p>{tx("How DataChat protects your workspace")}</p>
             </div>
           </div>
           <Setting
             icon="ShieldCheck"
-            title="Private agreement"
-            text="Data ownership, confidentiality and acceptable use"
+            title={tx("Private agreement")}
+            text={tx("Data ownership, confidentiality and acceptable use")}
           >
             <button className="icon-btn" onClick={() => setAgreement(true)}>
               <Icon name="ChevronRight" />
@@ -6469,92 +6427,74 @@ function Settings({ db, save, user, logout, setToast, onPlanChanged }) {
           </Setting>
           <Setting
             icon="Database"
-            title="Data isolation"
-            text="Records are scoped to your authenticated user"
+            title={tx("Data isolation")}
+            text={tx("Records are scoped to your authenticated user")}
           >
-            <span className="badge completed">Protected</span>
+            <span className="badge completed">{tx("Protected")}</span>
           </Setting>
         </section>
         <section className="panel">
           <div className="panel-title">
             <div>
-              <h2>About</h2>
-              <p>Product and account information</p>
+              <h2>{tx("About")}</h2>
+              <p>{tx("Product and account information")}</p>
             </div>
           </div>
           <dl>
             <div>
-              <dt>Application</dt>
-              <dd>DataChat</dd>
+              <dt>{tx("Application")}</dt>
+              <dd>{tx("DataChat")}</dd>
             </div>
             <div>
-              <dt>Version</dt>
+              <dt>{tx("Version")}</dt>
               <dd>2.0.0</dd>
             </div>
             <div>
-              <dt>Plan</dt>
+              <dt>{tx("Plan")}</dt>
               <dd>{user.plan}</dd>
             </div>
             <div>
-              <dt>Storage</dt>
-              <dd>{cloudConfigured ? "Synced to your account" : "Private local workspace"}</dd>
+              <dt>{tx("Storage")}</dt>
+              <dd>{cloudConfigured ? tx("Synced to your account") : tx("Private local workspace")}</dd>
             </div>
           </dl>
           <button className="secondary danger full-btn" onClick={logout}>
             <Icon name="LogOut" />
-            Sign out
+           {tx("Sign out")}
           </button>
         </section>
       </div>
       {agreement && (
-        <Modal title="Private agreement" close={() => setAgreement(false)} wide>
+        <Modal title={tx("Private agreement")} close={() => setAgreement(false)} wide>
           <div className="legal">
-            <p>Effective July 18, 2026</p>
-            <h3>1. Your data</h3>
+            <p>{tx("Effective July 18, 2026")}</p>
+            <h3>{tx("1. Your data")}</h3>
             <p>
-              You retain ownership of the information you enter. DataChat
-              separates records by authenticated account and does not
-              intentionally expose one user's workspace to another.
+             {tx("You retain ownership of the information you enter. DataChat separates records by authenticated account and does not intentionally expose one user's workspace to another.")}
             </p>
-            <h3>1A. Limited administrator access</h3>
+            <h3>{tx("1A. Limited administrator access")}</h3>
             <p>
-              Administrators may view account metadata such as your name, email,
-              plan, account status, registration date, and access-code history
-              to operate the service. The administrator console is not
-              authorized to display your messages, contacts, financial records,
-              transaction security keys, or encrypted backup contents. The one
-              exception: if a member reports you for safety reasons and chooses
-              to include evidence, the safety team sees the last 10 text
-              messages of that conversation.
+             {tx("Administrators may view account metadata such as your name, email, plan, account status, registration date, and access-code history to operate the service. The administrator console is not authorized to display your messages, contacts, financial records, transaction security keys, or encrypted backup contents. The one exception: if a member reports you for safety reasons and chooses to include evidence, the safety team sees the last 10 text messages of that conversation.")}
             </p>
-            <h3>2. Financial responsibility</h3>
+            <h3>{tx("2. Financial responsibility")}</h3>
             <p>
-              DataChat is a recordkeeping and communication tool, not a bank or
-              money transmitter. Users remain responsible for verifying
-              identities, payment instructions, exchange rates, and legal
-              compliance.
+             {tx("DataChat is a recordkeeping and communication tool, not a bank or money transmitter. Users remain responsible for verifying identities, payment instructions, exchange rates, and legal compliance.")}
             </p>
-            <h3>3. Security keys</h3>
+            <h3>{tx("3. Security keys")}</h3>
             <p>
-              Transaction security keys are shared secrets. Exchange them only
-              with the intended sender or receiver and never treat them as a
-              replacement for regulated identity verification.
+             {tx("Transaction security keys are shared secrets. Exchange them only with the intended sender or receiver and never treat them as a replacement for regulated identity verification.")}
             </p>
-            <h3>4. Confidentiality and retention</h3>
+            <h3>{tx("4. Confidentiality and retention")}</h3>
             <p>
-              Keep credentials private. Your workspace is synced to your DataChat
-              account. You can download a copy of all your data, or delete your
-              account and its data for good, from Settings → Your data.
+             {tx("Keep credentials private. Your workspace is synced to your DataChat account. You can download a copy of all your data, or delete your account and its data for good, from Settings → Your data.")}
             </p>
-            <h3>5. Acceptable use</h3>
+            <h3>{tx("5. Acceptable use")}</h3>
             <p>
-              Do not use DataChat for fraud, sanctions evasion, money
-              laundering, harassment, or any unlawful activity.
+             {tx("Do not use DataChat for fraud, sanctions evasion, money laundering, harassment, or any unlawful activity.")}
             </p>
-            <h3>6. Consent</h3>
+            <h3>{tx("6. Consent")}</h3>
             <p>
-              By using the application you acknowledge this agreement and accept
-              responsibility for the accuracy and lawful use of your records.
+             {tx("By using the application you acknowledge this agreement and accept responsibility for the accuracy and lawful use of your records.")}
             </p>
           </div>
         </Modal>
@@ -6595,7 +6535,7 @@ function Modal({ title, close, children, wide }) {
       >
         <div className="modal-head">
           <h2>{title}</h2>
-          <button className="icon-btn" onClick={close} aria-label="Close">
+          <button className="icon-btn" onClick={close} aria-label={tx("Close")}>
             <Icon name="X" />
           </button>
         </div>
@@ -6661,7 +6601,7 @@ function AppLockGate({ logout }) {
       setLocked(false);
     } catch (e) {
       const message = String(e?.message || e || "");
-      setError(/cancel|abort|not ?allowed/i.test(message) ? "" : message || "That didn't match. Try again.");
+      setError(/cancel|abort|not ?allowed/i.test(message) ? "" : message || tx("That didn't match. Try again."));
     } finally {
       setChecking(false);
       // The prompt's own hide/show settles a moment after it closes.
@@ -6677,27 +6617,27 @@ function AppLockGate({ logout }) {
   }, [locked]);
   if (!locked || !settings.on) return null;
   return createPortal(
-    <div className="app-lock" role="dialog" aria-modal="true" aria-label="DataChat is locked">
+    <div className="app-lock" role="dialog" aria-modal="true" aria-label={tx("DataChat is locked")}>
       <div className="app-lock-body">
         <img src="/assets/datachat-logo.png" alt="" className="app-lock-logo" />
-        <h2>DataChat is locked</h2>
-        <p>Use your fingerprint or face to open DataChat.</p>
+        <h2>{tx("DataChat is locked")}</h2>
+        <p>{tx("Use your fingerprint or face to open DataChat.")}</p>
         {error && <div className="error">{error}</div>}
       </div>
       <div className="app-lock-actions">
         <button className="primary" onClick={unlock} disabled={checking}>
           <Icon name="Fingerprint" />
-          {checking ? "Waiting for your fingerprint…" : "Unlock"}
+          {checking ? tx("Waiting for your fingerprint…") : tx("Unlock")}
         </button>
         <button
           className="link"
           onClick={() => {
-            if (!confirm("Sign out of DataChat on this phone? You'll need your password to sign in again.")) return;
+            if (!confirm(tx("Sign out of DataChat on this phone? You'll need your password to sign in again."))) return;
             saveLockSettings({ ...lockSettings(), on: false });
             logout();
           }}
         >
-          Can't unlock? Sign out
+         {tx("Can't unlock? Sign out")}
         </button>
       </div>
     </div>,
@@ -6720,17 +6660,17 @@ function AppLockPanel({ setToast }) {
   const toggle = async () => {
     if (settings.on) {
       update({ ...settings, on: false });
-      return setToast("App lock is off");
+      return setToast(tx("App lock is off"));
     }
     // Prove the fingerprint works before relying on it.
     setBusy(true);
     try {
       await verifyOwner();
       update({ ...settings, on: true });
-      setToast("App lock is on");
+      setToast(tx("App lock is on"));
     } catch (e) {
       const message = String(e?.message || e || "");
-      setToast(/cancel|abort|not ?allowed/i.test(message) ? "App lock was not turned on" : message);
+      setToast(/cancel|abort|not ?allowed/i.test(message) ? tx("App lock was not turned on") : message);
     } finally {
       setBusy(false);
     }
@@ -6740,25 +6680,25 @@ function AppLockPanel({ setToast }) {
       <div className="panel-title">
         <div>
           <h3>
-            <Icon name="LockKeyhole" size={18} /> App lock
+            <Icon name="LockKeyhole" size={18} /> {tx("App lock")}
           </h3>
-          <p>When it's on, your fingerprint or face is needed to open DataChat on this phone. Notifications still arrive while it is locked.</p>
+          <p>{tx("When it's on, your fingerprint or face is needed to open DataChat on this phone. Notifications still arrive while it is locked.")}</p>
         </div>
       </div>
       <label className="check-row">
         <input type="checkbox" checked={settings.on} disabled={busy || (support && !support.available)} onChange={toggle} />
         <span>
-          <b>Unlock with fingerprint or face</b>
-          <small>{busy ? "Waiting for your fingerprint…" : settings.on ? "On for this phone" : "Off"}</small>
+          <b>{tx("Unlock with fingerprint or face")}</b>
+          <small>{busy ? tx("Waiting for your fingerprint…") : settings.on ? tx("On for this phone") : tx("Off")}</small>
         </span>
       </label>
-      {support && !support.available && <p className="billing-note">{support.reason}</p>}
+      {support && !support.available && <p className="billing-note">{tx(support.reason)}</p>}
       {support?.web && !settings.on && (
-        <p className="muted">In a browser, set up fingerprint sign-in above first; the lock uses it.</p>
+        <p className="muted">{tx("In a browser, set up fingerprint sign-in above first; the lock uses it.")}</p>
       )}
       {settings.on && (
         <fieldset className="privacy-choice lock-after">
-          <legend>Lock automatically</legend>
+          <legend>{tx("Lock automatically")}</legend>
           {LOCK_AFTER.map((option) => (
             <label key={option.ms}>
               <input type="radio" name="lockAfter" checked={settings.after === option.ms} onChange={() => update({ ...settings, after: option.ms })} />
@@ -6771,5 +6711,51 @@ function AppLockPanel({ setToast }) {
         </fieldset>
       )}
     </section>
+  );
+}
+
+/** Settings: the app's language. Changing it restarts the app in that language. */
+function LanguagePanel() {
+  return (
+    <section className="panel language-panel">
+      <div className="panel-title">
+        <div>
+          <h3>
+            <Icon name="Languages" size={18} /> {tx("Language")}
+          </h3>
+          <p>{tx("Choose the language DataChat shows. Amounts, phone numbers and codes stay the same in every language.")}</p>
+        </div>
+      </div>
+      <fieldset className="privacy-choice language-list">
+        <legend className="sr-only">{tx("Language")}</legend>
+        {LANGUAGES.map((l) => (
+          <label key={l.code} lang={l.code}>
+            <input type="radio" name="language" checked={l.code === currentLanguage} onChange={() => setLanguage(l.code)} />
+            <span>
+              <b>{l.name}</b>
+              <small>{l.code === "en" ? "" : l.english}{l.draft ? ` · ${tx("draft")}` : ""}</small>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+    </section>
+  );
+}
+
+/** The sign-in screen's small language menu. */
+function LanguagePicker() {
+  return (
+    <div className="language-picker">
+      <label>
+        <span className="sr-only">{tx("Language")}</span>
+        <select value={currentLanguage} onChange={(e) => setLanguage(e.target.value)} aria-label={tx("Language")}>
+          {LANGUAGES.map((l) => (
+            <option key={l.code} value={l.code} lang={l.code}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
   );
 }

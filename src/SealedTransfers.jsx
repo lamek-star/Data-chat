@@ -19,6 +19,7 @@ import {
   sealLink,
 } from "./cloud/cloudClient";
 
+import { tx } from "./i18n/index.js";
 export const OPEN_SEAL_EVENT = "datachat:open-seal";
 /** Opens the unlock screen from anywhere (chat, scanner, links). */
 export const requestOpenSeal = (code) => window.dispatchEvent(new CustomEvent(OPEN_SEAL_EVENT, { detail: code }));
@@ -52,7 +53,7 @@ function Sheet({ title, close, children }) {
       <section className="modal" role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">
           <h2>{title}</h2>
-          <button className="icon-btn" onClick={close} aria-label="Close">
+          <button className="icon-btn" onClick={close} aria-label={tx("Close")}>
             <X size={18} />
           </button>
         </div>
@@ -78,7 +79,7 @@ export function PasskeyPanel({ setToast }) {
     setBusy(true);
     try {
       await registerPasskey(deviceLabel());
-      setToast("Done. Next time, sign in with your fingerprint or face on this device.");
+      setToast(tx("Done. Next time, sign in with your fingerprint or face on this device."));
       refresh();
     } catch (error) {
       setToast(error.message);
@@ -87,7 +88,7 @@ export function PasskeyPanel({ setToast }) {
     }
   };
   const remove = async (id) => {
-    if (!confirm("Remove this device? Locked transfers can no longer be opened with it.")) return;
+    if (!confirm(tx("Remove this device? Locked transfers can no longer be opened with it."))) return;
     try {
       await removePasskey(id);
       refresh();
@@ -100,9 +101,9 @@ export function PasskeyPanel({ setToast }) {
       <div className="panel-title">
         <div>
           <h3>
-            <Fingerprint size={18} /> Fingerprint sign-in and unlock
+            <Fingerprint size={18} /> {tx("Fingerprint sign-in and unlock")}
           </h3>
-          <p>Sign in with your fingerprint, face or device PIN instead of your password, on any device you set up here. Locked transfers sent to you open the same way.</p>
+          <p>{tx("Sign in with your fingerprint, face or device PIN instead of your password, on any device you set up here. Locked transfers sent to you open the same way.")}</p>
         </div>
       </div>
       {devices?.length ? (
@@ -112,21 +113,21 @@ export function PasskeyPanel({ setToast }) {
               <Smartphone size={16} />
               <span>
                 <b>{d.deviceName}</b>
-                <small>Added {when(d.createdAt)}{d.lastUsedAt ? ` · last used ${when(d.lastUsedAt)}` : ""}</small>
+                <small>{tx("Added")} {when(d.createdAt)}{d.lastUsedAt ? tx(" · last used {0}", when(d.lastUsedAt)) : ""}</small>
               </span>
-              <button className="icon-btn" aria-label={`Remove ${d.deviceName}`} onClick={() => remove(d.id)}>
+              <button className="icon-btn" aria-label={tx("Remove {0}", d.deviceName)} onClick={() => remove(d.id)}>
                 <Trash2 size={16} />
               </button>
             </li>
           ))}
         </ul>
       ) : (
-        devices && <p className="muted">No devices yet.</p>
+        devices && <p className="muted">{tx("No devices yet.")}</p>
       )}
-      {support && !support.supported && <p className="billing-note">{support.reason}</p>}
+      {support && !support.supported && <p className="billing-note">{tx(support.reason)}</p>}
       <button className="primary" disabled={busy || (support && !support.supported)} onClick={setUp}>
         <Fingerprint size={16} />
-        {busy ? "Waiting for your fingerprint…" : "Set up on this device"}
+        {busy ? tx("Waiting for your fingerprint…") : tx("Set up on this device")}
       </button>
     </section>
   );
@@ -160,7 +161,7 @@ export function LockedShareSection({ details, reference, contacts, onSendInChat,
     return (
       <div className="locked-share">
         <p className="muted">
-          <LockKeyhole size={14} /> To lock a transfer to a receiver's fingerprint, add them as a DataChat contact first.
+          <LockKeyhole size={14} /> {tx("To lock a transfer to a receiver's fingerprint, add them as a DataChat contact first.")}
         </p>
       </div>
     );
@@ -169,13 +170,13 @@ export function LockedShareSection({ details, reference, contacts, onSendInChat,
       <div className="premium-note">
         <LockKeyhole size={18} />
         <div>
-          <b>Lock to the receiver's fingerprint</b>
-          <small>The QR code shows nothing by itself. Only {contact?.name || "the receiver"} can open it, with their fingerprint or face.</small>
+          <b>{tx("Lock to the receiver's fingerprint")}</b>
+          <small>{tx("The QR code shows nothing by itself. Only")} {contact?.name || tx("the receiver")} {tx("can open it, with their fingerprint or face.")}</small>
         </div>
       </div>
       {!sealed ? (
         <div className="contact-send">
-          <Select aria-label="Receiver" value={contactId} onChange={(e) => setContactId(e.target.value)}>
+          <Select aria-label={tx("Receiver")} value={contactId} onChange={(e) => setContactId(e.target.value)}>
             {cloudContacts.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -184,31 +185,31 @@ export function LockedShareSection({ details, reference, contacts, onSendInChat,
           </Select>
           <button className="primary" onClick={lock} disabled={busy || !contact}>
             <LockKeyhole size={16} />
-            {busy ? "Locking…" : "Create locked QR"}
+            {busy ? tx("Locking…") : tx("Create locked QR")}
           </button>
         </div>
       ) : (
         <div className="locked-result">
-          {qr && <img src={qr} alt={`Locked QR code for ${reference}`} />}
+          {qr && <img src={qr} alt={tx("Locked QR code for {0}", reference)} />}
           <p>
-            <ShieldCheck size={14} /> Locked to <b>{sealed.recipientName}</b>. Anyone else who scans it sees nothing.
+            <ShieldCheck size={14} /> {tx("Locked to")} <b>{sealed.recipientName}</b>{tx(". Anyone else who scans it sees nothing.")}
           </p>
           <div className="share-actions">
             <button className="primary" onClick={() => onSendInChat(contact, sealed.code)}>
-              <MessageCircle size={16} /> Send in chat
+              <MessageCircle size={16} /> {tx("Send in chat")}
             </button>
             <button
               className="secondary"
               onClick={async () => {
                 await navigator.clipboard?.writeText(sealed.link);
-                setToast("Locked link copied");
+                setToast(tx("Locked link copied"));
               }}
             >
-              <Copy size={16} /> Copy link
+              <Copy size={16} /> {tx("Copy link")}
             </button>
             {navigator.share && (
-              <button className="secondary" onClick={() => navigator.share({ title: `Locked transfer ${reference}`, url: sealed.link }).catch(() => {})}>
-                <Share2 size={16} /> Share
+              <button className="secondary" onClick={() => navigator.share({ title: tx("Locked transfer {0}", reference), url: sealed.link }).catch(() => {})}>
+                <Share2 size={16} /> {tx("Share")}
               </button>
             )}
           </div>
@@ -257,11 +258,11 @@ export function SealOpenModal({ code, close, setToast }) {
     route: d.from || d.to ? `${d.from || "?"} → ${d.to || "?"}` : undefined,
   };
   return (
-    <Sheet title="Locked transfer" close={close}>
+    <Sheet title={tx("Locked transfer")} close={close}>
       {state.step === "opened" ? (
         <div className="seal-opened">
           <p className="seal-badge">
-            <Unlock size={16} /> Opened with your fingerprint · from <b>{state.result.senderName}</b>
+            <Unlock size={16} /> {tx("Opened with your fingerprint · from")} <b>{state.result.senderName}</b>
           </p>
           <dl>
             {FIELDS.filter(([key]) => view[key]).map(([key, label]) => (
@@ -273,16 +274,16 @@ export function SealOpenModal({ code, close, setToast }) {
           </dl>
           {d.claimCode && (
             <div className="seal-claim">
-              <small>Your cash claim code — show it only to the cash agent</small>
+              <small>{tx("Your cash claim code — show it only to the cash agent")}</small>
               <code>{d.claimCode}</code>
               <button
                 className="secondary"
                 onClick={async () => {
                   await navigator.clipboard?.writeText(d.claimCode);
-                  setToast("Claim code copied");
+                  setToast(tx("Claim code copied"));
                 }}
               >
-                <Copy size={16} /> Copy claim code
+                <Copy size={16} /> {tx("Copy claim code")}
               </button>
             </div>
           )}
@@ -294,17 +295,17 @@ export function SealOpenModal({ code, close, setToast }) {
           </span>
           {state.step === "setup" ? (
             <>
-              <p>Set up fingerprint unlock on this device to open transfers sent to you.</p>
+              <p>{tx("Set up fingerprint unlock on this device to open transfers sent to you.")}</p>
               <button className="primary" onClick={setUpThenUnlock}>
-                <Fingerprint size={16} /> Set up and unlock
+                <Fingerprint size={16} /> {tx("Set up and unlock")}
               </button>
             </>
           ) : (
             <>
-              <p>This transfer is locked to its receiver. Confirm it's you with your fingerprint, face or device PIN.</p>
+              <p>{tx("This transfer is locked to its receiver. Confirm it's you with your fingerprint, face or device PIN.")}</p>
               {state.step === "error" && <div className="error">{state.message}</div>}
               <button className="primary" onClick={unlock} disabled={state.step === "working"}>
-                <Fingerprint size={16} /> {state.step === "working" ? "Waiting for your fingerprint…" : "Unlock with fingerprint"}
+                <Fingerprint size={16} /> {state.step === "working" ? tx("Waiting for your fingerprint…") : tx("Unlock with fingerprint")}
               </button>
             </>
           )}
@@ -324,7 +325,7 @@ export function OpenSealDialog({ close, setToast }) {
   }, []);
   const open = (raw) => {
     const code = extractSealCode(raw);
-    if (!code) return setToast("That is not a DataChat locked transfer code");
+    if (!code) return setToast(tx("That is not a DataChat locked transfer code"));
     close();
     requestOpenSeal(code);
   };
@@ -336,37 +337,37 @@ export function OpenSealDialog({ close, setToast }) {
       scanner.clear();
       open(result);
     } catch {
-      setToast("No QR code found in that photo");
+      setToast(tx("No QR code found in that photo"));
     }
   };
   return (
-    <Sheet title="Open locked transfer" close={close}>
+    <Sheet title={tx("Open locked transfer")} close={close}>
       <div className="form">
         <label>
-          Paste the locked link or code
+         {tx("Paste the locked link or code")}
           <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="https://…/?seal=DCS1:… or DCS1:…" />
         </label>
         <div className="share-actions">
           <button className="primary" onClick={() => open(value)} disabled={!value.trim()}>
-            <Unlock size={16} /> Open
+            <Unlock size={16} /> {tx("Open")}
           </button>
           <button className="secondary" onClick={() => fileRef.current?.click()}>
-            <ScanLine size={16} /> Scan QR photo
+            <ScanLine size={16} /> {tx("Scan QR photo")}
           </button>
           <input ref={fileRef} hidden type="file" accept="image/*" capture="environment" onChange={(e) => scanFile(e.target.files?.[0])} />
         </div>
         <div id="seal-qr-reader" hidden />
         {received.length > 0 && (
           <div className="sealed-inbox">
-            <h4>Locked transfers sent to you</h4>
+            <h4>{tx("Locked transfers sent to you")}</h4>
             <ul>
               {received.map((s) => (
                 <li key={s.id}>
-                  <LockKeyhole size={14} /> From <b>{s.senderName}</b> · {when(s.createdAt)} · {s.openedAt ? "opened" : "not opened yet"}
+                  <LockKeyhole size={14} /> {tx("From")} <b>{s.senderName}</b> · {when(s.createdAt)} · {s.openedAt ? "opened" : tx("not opened yet")}
                 </li>
               ))}
             </ul>
-            <small className="muted">Scan the QR code or open the link from the sender to unlock one.</small>
+            <small className="muted">{tx("Scan the QR code or open the link from the sender to unlock one.")}</small>
           </div>
         )}
       </div>

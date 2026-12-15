@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { Html5Qrcode } from "html5-qrcode";
 import { X } from "lucide-react";
 
+import { tx } from "../i18n/index.js";
 let counter = 0;
 
 export function QrScanner({ title = "Scan a QR code", hint, onResult, close }) {
@@ -34,7 +35,7 @@ export function QrScanner({ title = "Scan a QR code", hint, onResult, close }) {
       .catch((e) => {
         if (!alive) return;
         const refused = /NotAllowed|Permission/i.test(`${e?.name} ${e?.message || e}`);
-        setError(refused ? "Camera access was refused. Allow the camera for DataChat in your phone's settings." : "The camera could not start on this device.");
+        setError(refused ? tx("Camera access was refused. Allow the camera for DataChat in your phone's settings.") : tx("The camera could not start on this device."));
       });
     return () => {
       alive = false;
@@ -46,7 +47,7 @@ export function QrScanner({ title = "Scan a QR code", hint, onResult, close }) {
     <div className="qr-scanner" role="dialog" aria-modal="true" aria-label={title}>
       <div className="qr-scanner-head">
         <b>{title}</b>
-        <button className="icon-btn" onClick={close} aria-label="Close scanner">
+        <button className="icon-btn" onClick={close} aria-label={tx("Close scanner")}>
           <X size={18} />
         </button>
       </div>

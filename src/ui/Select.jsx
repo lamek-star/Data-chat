@@ -11,6 +11,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search } from "lucide-react";
 
+import { tx } from "../i18n/index.js";
 const SEARCH_FROM = 9; // show a search box for this many options or more
 // Only computers jump straight into the search box; on a phone that would
 // pop the keyboard up over the list. Tap the search box to type.
@@ -90,7 +91,7 @@ export function Select({ className = "", style, children, disabled, "aria-label"
         aria-expanded={open}
         aria-label={ariaLabel}
       >
-        <span>{label || "Choose…"}</span>
+        <span>{label || tx("Choose…")}</span>
         <ChevronDown size={16} aria-hidden="true" />
       </button>
       {/* After the button: a wrapping <label> activates the first control, the button. */}
@@ -114,7 +115,7 @@ export function Select({ className = "", style, children, disabled, "aria-label"
             <div
               className="ui-select-list"
               role="listbox"
-              aria-label={ariaLabel || "Choose an option"}
+              aria-label={ariaLabel || tx("Choose an option")}
               style={pos ? { "--left": `${pos.left}px`, "--width": `${pos.width}px`, "--top": pos.top != null ? `${pos.top}px` : "auto", "--bottom": pos.bottom != null ? `${pos.bottom}px` : "auto" } : undefined}
             >
               <div className="ui-select-handle" aria-hidden="true" />
@@ -122,7 +123,7 @@ export function Select({ className = "", style, children, disabled, "aria-label"
               {options.length >= SEARCH_FROM && (
                 <label className="ui-select-search">
                   <Search size={15} aria-hidden="true" />
-                  <input autoFocus={FINE_POINTER()} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search options" />
+                  <input autoFocus={FINE_POINTER()} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tx("Search")} aria-label={tx("Search options")} />
                 </label>
               )}
               <div className="ui-select-options">
@@ -136,11 +137,11 @@ export function Select({ className = "", style, children, disabled, "aria-label"
                     className={o.selected ? "selected" : ""}
                     onClick={() => choose(o)}
                   >
-                    <span>{o.text || "None"}</span>
+                    <span>{o.text || tx("None")}</span>
                     {o.selected && <Check size={16} aria-hidden="true" />}
                   </button>
                 ))}
-                {!shown.length && <p className="ui-select-empty">No match</p>}
+                {!shown.length && <p className="ui-select-empty">{tx("No match")}</p>}
               </div>
             </div>
           </div>,

@@ -20,6 +20,7 @@ import { answerMessage, decodeCode, encodeCode, signatureToB64 } from "../shared
 import { getDeviceKey, signWithDeviceKey } from "./lib/deviceKey";
 import { QrScanner } from "./ui/QrScanner";
 
+import { tx } from "./i18n/index.js";
 export const RECEIPTS_CHANGED = "datachat:receipts-changed";
 const changed = () => window.dispatchEvent(new CustomEvent(RECEIPTS_CHANGED));
 const money = (amount, currency) =>
@@ -54,7 +55,7 @@ export function ReceiptRequestSection({ record, contacts, setToast }) {
     return (
       <div className="receipt-ask">
         <p className="muted">
-          <ShieldCheck size={14} /> To get a receipt confirmation, add the receiver as a DataChat contact first.
+          <ShieldCheck size={14} /> {tx("To get a receipt confirmation, add the receiver as a DataChat contact first.")}
         </p>
       </div>
     );
@@ -65,7 +66,7 @@ export function ReceiptRequestSection({ record, contacts, setToast }) {
       await requestReceipt({ recipientId: contact.remoteUserId, reference: record.id, amount: record.amount, currency: record.currency || "USD" });
       setSentTo(contact.name);
       changed();
-      setToast(`Asked ${contact.name} to confirm ${record.id}`);
+      setToast(tx("Asked {0} to confirm {1}", contact.name, record.id));
     } catch (error) {
       setToast(error.message);
     } finally {
@@ -77,20 +78,19 @@ export function ReceiptRequestSection({ record, contacts, setToast }) {
       <div className="premium-note">
         <CheckCircle2 size={18} />
         <div>
-          <b>Ask the receiver to confirm</b>
+          <b>{tx("Ask the receiver to confirm")}</b>
           <small>
-            They see only <b>{record.id}</b> and <b>{money(record.amount, record.currency || "USD")}</b>. Not the names, phones,
-            account, rate or security key. When they confirm, this record is marked received.
+           {tx("They see only")} <b>{record.id}</b> {tx("and")} <b>{money(record.amount, record.currency || "USD")}</b>{tx(". Not the names, phones, account, rate or security key. When they confirm, this record is marked received.")}
           </small>
         </div>
       </div>
       {sentTo ? (
         <p className="receipt-sent">
-          <Clock3 size={15} /> Waiting for {sentTo} to confirm. You'll get a notification.
+          <Clock3 size={15} /> {tx("Waiting for")} {sentTo} {tx("to confirm. You'll get a notification.")}
         </p>
       ) : (
         <div className="contact-send">
-          <Select aria-label="Receiver to confirm" value={contactId} onChange={(e) => setContactId(e.target.value)}>
+          <Select aria-label={tx("Receiver to confirm")} value={contactId} onChange={(e) => setContactId(e.target.value)}>
             {cloudContacts.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -99,7 +99,7 @@ export function ReceiptRequestSection({ record, contacts, setToast }) {
           </Select>
           <button className="primary" onClick={ask} disabled={busy || !contact}>
             <CheckCircle2 size={16} />
-            {busy ? "Sending…" : "Ask to confirm"}
+            {busy ? tx("Sending…") : tx("Ask to confirm")}
           </button>
         </div>
       )}
@@ -110,10 +110,10 @@ export function ReceiptRequestSection({ record, contacts, setToast }) {
 // ----------------------------------------------------- chat: the question --
 
 const STATUS = {
-  pending: { icon: Clock3, label: "Waiting for an answer" },
-  received: { icon: CheckCircle2, label: "Confirmed received" },
-  not_received: { icon: XCircle, label: "Not received" },
-  cancelled: { icon: CircleHelp, label: "Withdrawn by the sender" },
+  pending: { icon: Clock3, label: tx("Waiting for an answer") },
+  received: { icon: CheckCircle2, label: tx("Confirmed received") },
+  not_received: { icon: XCircle, label: tx("Not received") },
+  cancelled: { icon: CircleHelp, label: tx("Withdrawn by the sender") },
 };
 
 /** The question in the chat. The receiver answers here; the sender sees the status. */
@@ -146,7 +146,7 @@ export function ReceiptChatCard({ message, contactName, setToast }) {
       setItem((x) => ({ ...(x || {}), status: received ? "received" : "not_received" }));
       setNoting(false);
       changed();
-      setToast(received ? "Thanks. The sender has been told it arrived." : "The sender has been told it didn't arrive.");
+      setToast(received ? tx("Thanks. The sender has been told it arrived.") : tx("The sender has been told it didn't arrive."));
     } catch (error) {
       setToast(error.message);
       changed();
@@ -156,9 +156,9 @@ export function ReceiptChatCard({ message, contactName, setToast }) {
   };
   return (
     <div className={`receipt-card ${mine ? "me" : "them"} ${status}`}>
-      <span className="receipt-kicker">{mine ? `Receipt check sent to ${contactName}` : "Please confirm a payment"}</span>
+      <span className="receipt-kicker">{mine ? tx("Receipt check sent to {0}", contactName) : tx("Please confirm a payment")}</span>
       <b className="receipt-amount">{money(request.amount, request.currency)}</b>
-      <span className="receipt-ref">Reference {request.reference}</span>
+      <span className="receipt-ref">{tx("Reference")} {request.reference}</span>
       <span className={`receipt-status ${status}`}>
         <S.icon size={15} /> {S.label}
         {item?.note ? ` · "${item.note}"` : ""}
@@ -171,16 +171,16 @@ export function ReceiptChatCard({ message, contactName, setToast }) {
               value={note}
               maxLength={200}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Optional: what happened? (e.g. only part arrived)"
-              aria-label="Note for the sender"
+              placeholder={tx("Optional: what happened? (e.g. only part arrived)")}
+              aria-label={tx("Note for the sender")}
             />
           )}
           <div className="receipt-actions">
             <button className="primary" disabled={busy} onClick={() => answer(true)}>
-              <CheckCircle2 size={16} /> I received it
+              <CheckCircle2 size={16} /> {tx("I received it")}
             </button>
             <button className="secondary" disabled={busy} onClick={() => (noting ? answer(false) : setNoting(true))}>
-              <XCircle size={16} /> {noting ? "Send: not received" : "Not received"}
+              <XCircle size={16} /> {noting ? tx("Send: not received") : tx("Not received")}
             </button>
           </div>
         </>
@@ -190,11 +190,11 @@ export function ReceiptChatCard({ message, contactName, setToast }) {
           className="link-button"
           onClick={() =>
             cancelReceipt(request.id)
-              .then(() => (changed(), setToast("Request withdrawn")))
+              .then(() => (changed(), setToast(tx("Request withdrawn"))))
               .catch((e) => setToast(e.message))
           }
         >
-          Withdraw request
+         {tx("Withdraw request")}
         </button>
       )}
       <small>{message.time}</small>
@@ -312,9 +312,9 @@ export function InPersonReceiptSection({ record, user, save, setToast }) {
   const onScan = (text) => {
     setScanning(false);
     const ans = decodeCode("DCR2", text);
-    if (!ans) return setToast(decodeCode("DCR1", text) ? "That's your own question code. Scan the receiver's answer." : "That isn't a DataChat receipt answer.");
+    if (!ans) return setToast(decodeCode("DCR1", text) ? tx("That's your own question code. Scan the receiver's answer.") : tx("That isn't a DataChat receipt answer."));
     if (ans.r !== question.r || ans.n !== question.n || Number(ans.a) !== question.a || ans.c !== question.c)
-      return setToast("That answer is for a different transaction or an older question.");
+      return setToast(tx("That answer is for a different transaction or an older question."));
     const received = Boolean(ans.ok);
     save((d) => ({
       ...d,
@@ -334,7 +334,7 @@ export function InPersonReceiptSection({ record, user, save, setToast }) {
       ),
     }));
     setQuestion(null);
-    setToast(received ? `${ans.un || "The receiver"} confirmed it in person` : `${ans.un || "The receiver"} says it did not arrive`);
+    setToast(received ? tx("{0} confirmed it in person", ans.un || "The receiver") : tx("{0} says it did not arrive", ans.un || "The receiver"));
     window.dispatchEvent(new CustomEvent(RECEIPTS_UPLOAD));
   };
   return (
@@ -342,36 +342,35 @@ export function InPersonReceiptSection({ record, user, save, setToast }) {
       <div className="premium-note">
         <WifiOff size={18} />
         <div>
-          <b>Confirm in person, no internet needed</b>
+          <b>{tx("Confirm in person, no internet needed")}</b>
           <small>
-            The receiver scans your code with DataChat and taps "I received it". Then you scan the code their phone shows.
-            Their answer is signed on their phone, so it can't be faked.
+           {tx("The receiver scans your code with DataChat and taps \"I received it\". Then you scan the code their phone shows. Their answer is signed on their phone, so it can't be faked.")}
           </small>
         </div>
       </div>
       {done ? (
         <p className="receipt-sent">
-          <CheckCircle2 size={15} /> Confirmed in person by {record.receivedBy}
-          {record.receiptVerified ? " · verified" : " · will be verified when online"}
+          <CheckCircle2 size={15} /> {tx("Confirmed in person by")} {record.receivedBy}
+          {record.receiptVerified ? tx(" · verified") : tx(" · will be verified when online")}
         </p>
       ) : !question ? (
         <button className="secondary" onClick={start}>
-          <QrCode size={16} /> Show confirmation code
+          <QrCode size={16} /> {tx("Show confirmation code")}
         </button>
       ) : (
         <div className="receipt-inperson">
-          <QrImage text={encodeCode("DCR1", question)} label={`Receipt confirmation code for ${record.id}`} />
+          <QrImage text={encodeCode("DCR1", question)} label={tx("Receipt confirmation code for {0}", record.id)} />
           <ol>
-            <li>The receiver opens DataChat › Transactions › <b>Confirm a payment</b> and scans this.</li>
-            <li>They tap "I received it". Their phone shows an answer code.</li>
-            <li>Scan their answer:</li>
+            <li>{tx("The receiver opens DataChat › Transactions ›")} <b>{tx("Confirm a payment")}</b> {tx("and scans this.")}</li>
+            <li>{tx("They tap \"I received it\". Their phone shows an answer code.")}</li>
+            <li>{tx("Scan their answer:")}</li>
           </ol>
           <button className="primary" onClick={() => setScanning(true)}>
-            <ScanLine size={16} /> Scan their answer
+            <ScanLine size={16} /> {tx("Scan their answer")}
           </button>
         </div>
       )}
-      {scanning && <QrScanner title="Scan the receiver's answer" hint="Point the camera at the code on the receiver's phone." onResult={onScan} close={() => setScanning(false)} />}
+      {scanning && <QrScanner title={tx("Scan the receiver's answer")} hint={tx("Point the camera at the code on the receiver's phone.")} onResult={onScan} close={() => setScanning(false)} />}
     </div>
   );
 }
@@ -390,7 +389,7 @@ export function ReceiptAskModal({ code, user, close, setToast }) {
       setAnswerCode(encodeCode("DCR2", { ...a, k: keyId, sig: signatureToB64(signature) }));
       window.dispatchEvent(new CustomEvent(RECEIPTS_UPLOAD)); // registers this phone's key when online
     } catch (e) {
-      setToast(`Could not create the answer: ${e.message}`);
+      setToast(tx("Could not create the answer: {0}", e.message));
     } finally {
       setBusy(false);
     }
@@ -399,34 +398,34 @@ export function ReceiptAskModal({ code, user, close, setToast }) {
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <section className="modal receipt-ask-modal" role="dialog" aria-modal="true" aria-labelledby="receipt-ask-title">
         <div className="modal-head">
-          <h2 id="receipt-ask-title">{answerCode ? "Show this to the sender" : "Confirm a payment"}</h2>
-          <button className="icon-btn" onClick={close} aria-label="Close">
+          <h2 id="receipt-ask-title">{answerCode ? tx("Show this to the sender") : tx("Confirm a payment")}</h2>
+          <button className="icon-btn" onClick={close} aria-label={tx("Close")}>
             <XCircle size={18} />
           </button>
         </div>
         {!valid ? (
-          <p className="muted">This isn't a DataChat payment confirmation code.</p>
+          <p className="muted">{tx("This isn't a DataChat payment confirmation code.")}</p>
         ) : answerCode ? (
           <div className="receipt-inperson">
-            <QrImage text={answerCode} label="Your signed answer" />
+            <QrImage text={answerCode} label={tx("Your signed answer")} />
             <p className="muted">
-              {q.sn || "The sender"} scans this to finish. It works without internet and is signed by your phone, so nobody can change it.
+              {q.sn || tx("The sender")} {tx("scans this to finish. It works without internet and is signed by your phone, so nobody can change it.")}
             </p>
             <button className="secondary" onClick={close}>
-              Done
+             {tx("Done")}
             </button>
           </div>
         ) : (
           <div className="receipt-card them" style={{ width: "100%" }}>
-            <span className="receipt-kicker">From {q.sn || "a DataChat member"}</span>
+            <span className="receipt-kicker">{tx("From")} {q.sn || tx("a DataChat member")}</span>
             <b className="receipt-amount">{money(q.a, q.c)}</b>
-            <span className="receipt-ref">Reference {q.r}</span>
+            <span className="receipt-ref">{tx("Reference")} {q.r}</span>
             <div className="receipt-actions">
               <button className="primary" disabled={busy} onClick={() => answer(true)}>
-                <CheckCircle2 size={16} /> I received it
+                <CheckCircle2 size={16} /> {tx("I received it")}
               </button>
               <button className="secondary" disabled={busy} onClick={() => answer(false)}>
-                <XCircle size={16} /> Not received
+                <XCircle size={16} /> {tx("Not received")}
               </button>
             </div>
           </div>

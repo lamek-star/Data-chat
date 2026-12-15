@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Bell, BellOff, MessageCircle, Smartphone, Volume2, Vibrate, X } from "lucide-react";
 import { alertPrefs, messagePreview, pushReady, requestSystemPermission, setAlertPrefs, syncPushSubscription, systemPermission } from "./notify";
 
+import { tx } from "./i18n/index.js";
 /**
  * The bell: conversations with unread messages, recent account notices, and
  * the member's alert settings (sound, vibration, phone/browser notifications).
@@ -42,13 +43,13 @@ export function NotificationsPanel({ contacts, unreadCounts, last, notifications
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <section className="modal notifications-panel" role="dialog" aria-modal="true" aria-labelledby="alerts-title">
         <div className="modal-head">
-          <h2 id="alerts-title">Notifications</h2>
-          <button className="icon-btn" onClick={close} aria-label="Close">
+          <h2 id="alerts-title">{tx("Notifications")}</h2>
+          <button className="icon-btn" onClick={close} aria-label={tx("Close")}>
             <X size={18} strokeWidth={1.8} />
           </button>
         </div>
 
-        <h3 className="alerts-heading">New messages</h3>
+        <h3 className="alerts-heading">{tx("New messages")}</h3>
         {unread.length ? (
           <div className="alerts-list">
             {unread.map((c) => (
@@ -63,12 +64,12 @@ export function NotificationsPanel({ contacts, unreadCounts, last, notifications
             ))}
           </div>
         ) : (
-          <p className="alerts-empty">You're all caught up.</p>
+          <p className="alerts-empty">{tx("You're all caught up.")}</p>
         )}
 
         {notices.length > 0 && (
           <>
-            <h3 className="alerts-heading">Account</h3>
+            <h3 className="alerts-heading">{tx("Account")}</h3>
             <ul className="alerts-notices">
               {notices.map((n) => (
                 <li key={n.id}>
@@ -81,39 +82,39 @@ export function NotificationsPanel({ contacts, unreadCounts, last, notifications
           </>
         )}
 
-        <h3 className="alerts-heading">Alerts</h3>
+        <h3 className="alerts-heading">{tx("Alerts")}</h3>
         <div className="alerts-settings">
           <label>
             <Volume2 size={17} strokeWidth={1.8} />
-            <span>Sound for new messages</span>
+            <span>{tx("Sound for new messages")}</span>
             <input type="checkbox" checked={prefs.sound} onChange={() => toggle("sound")} />
           </label>
           <label>
             <Vibrate size={17} strokeWidth={1.8} />
-            <span>Vibrate (phones)</span>
+            <span>{tx("Vibrate (phones)")}</span>
             <input type="checkbox" checked={prefs.vibrate} onChange={() => toggle("vibrate")} />
           </label>
           <div className="alerts-system">
             <Smartphone size={17} strokeWidth={1.8} />
             <span>
-              <b>Notifications on this device</b>
+              <b>{tx("Notifications on this device")}</b>
               <small>
                 {permission === "granted"
                   ? closedToo
-                    ? "On. You'll be notified even when DataChat is closed."
-                    : "On. You'll be notified while DataChat is open in the background."
+                    ? tx("On. You'll be notified even when DataChat is closed.")
+                    : tx("On. You'll be notified while DataChat is open in the background.")
                   : permission === "denied"
-                    ? "Blocked. Allow notifications for DataChat in your phone or browser settings."
+                    ? tx("Blocked. Allow notifications for DataChat in your phone or browser settings.")
                     : permission === "unsupported"
-                      ? "This browser can't show notifications."
-                      : "Get a notification for new messages, even when DataChat is closed."}
+                      ? tx("This browser can't show notifications.")
+                      : tx("Get a notification for new messages, even when DataChat is closed.")}
               </small>
             </span>
             {permission === "granted" ? (
-              <input type="checkbox" checked={prefs.system} onChange={() => toggle("system")} aria-label="Background notifications" />
+              <input type="checkbox" checked={prefs.system} onChange={() => toggle("system")} aria-label={tx("Background notifications")} />
             ) : permission === "default" ? (
               <button type="button" className="primary compact" onClick={enableSystem}>
-                Turn on
+               {tx("Turn on")}
               </button>
             ) : (
               <BellOff size={17} strokeWidth={1.8} />

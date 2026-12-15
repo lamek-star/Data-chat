@@ -2237,3 +2237,79 @@ small,
 button svg {
   flex: none;
 }
+
+/* ---- Languages: Ge'ez letters (Amharic, Tigrinya) use Noto Sans Ethiopic;
+   Latin text keeps Fira Sans. Inputs and buttons follow the page font. ---- */
+:root {
+  font-family: "Fira Sans", "Noto Sans Ethiopic", system-ui, sans-serif;
+}
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+/* Ge'ez letters are taller and denser: a little more line height, no
+   tight negative letter-spacing on headings. */
+:lang(am),
+:lang(ti) {
+  line-height: 1.6;
+}
+:lang(am) h1,
+:lang(am) h2,
+:lang(am) h3,
+:lang(ti) h1,
+:lang(ti) h2,
+:lang(ti) h3 {
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+.language-panel .language-list {
+  display: grid;
+  gap: 8px;
+}
+.language-list label > span {
+  grid-template-columns: 1fr auto;
+}
+.language-list small {
+  grid-column: auto;
+  align-self: center;
+}
+.language-picker {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+.language-picker select {
+  width: auto;
+  min-height: 36px;
+  padding: 4px 30px 4px 12px;
+  font-size: 14px;
+  background-color: transparent;
+}
+/* Text for screen readers only. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+/* Very narrow phones: longer words (e.g. Amharic) need the room the tab
+   icons take, so the icons step aside. */
+@media (max-width: 340px) {
+  .seg-tabs button svg {
+    display: none;
+  }
+}
+/* The hidden radio covers its card instead of sitting outside it. */
+.privacy-choice input {
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+}

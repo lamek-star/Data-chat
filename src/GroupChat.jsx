@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 import { ArrowLeft, Crown, Mic, Send, Square, Users, UsersRound, X } from "lucide-react";
 import { listGroupMembers, listGroupMessages, sendGroupMessage } from "./cloud/cloudClient";
 
+import { tx } from "./i18n/index.js";
 const POLL_MS = 4000;
 const PALETTE = ["#f7c19c", "#7fc8b4", "#e8c37a", "#a9c6f0", "#f0a3b5", "#c4b5f4", "#9ad4e8"];
 const colorFor = (id = "") => PALETTE[[...String(id)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % PALETTE.length];
@@ -110,7 +111,7 @@ export function GroupChat({ group, user, close, setToast }) {
         stream.getTracks().forEach((t) => t.stop());
         const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
         if (!blob.size) return;
-        if (blob.size > 850_000) return setToast("Voice note is too long. Keep it under about a minute.");
+        if (blob.size > 850_000) return setToast(tx("Voice note is too long. Keep it under about a minute."));
         const voice = await new Promise((resolve) => {
           const reader = new FileReader();
           reader.onload = () => resolve(reader.result);
@@ -124,8 +125,8 @@ export function GroupChat({ group, user, close, setToast }) {
     } catch (e) {
       setToast(
         e?.name === "NotAllowedError"
-          ? "DataChat isn't allowed to use the microphone. Allow it in your phone's Settings > Apps > DataChat > Permissions."
-          : `Microphone unavailable: ${e?.message || e}`,
+          ? tx("DataChat isn't allowed to use the microphone. Allow it in your phone's Settings > Apps > DataChat > Permissions.")
+          : tx("Microphone unavailable: {0}", e?.message || e),
       );
     }
   };
@@ -140,10 +141,10 @@ export function GroupChat({ group, user, close, setToast }) {
 
   let lastDay = "";
   return createPortal(
-    <div className="group-chat" role="dialog" aria-modal="true" aria-label={`${group.name} group chat`}>
+    <div className="group-chat" role="dialog" aria-modal="true" aria-label={tx("{0} group chat", group.name)}>
       <section className="chat group-chat-panel">
         <div className="chat-head">
-          <button className="icon-btn" onClick={close} aria-label="Back to communities">
+          <button className="icon-btn" onClick={close} aria-label={tx("Back to communities")}>
             <ArrowLeft size={18} />
           </button>
           <span className="group-avatar" aria-hidden="true">
@@ -152,19 +153,19 @@ export function GroupChat({ group, user, close, setToast }) {
           <button type="button" className="group-title" onClick={openMembers}>
             <b>{group.name}</b>
             <small>
-              {group.memberCount} member{group.memberCount === 1 ? "" : "s"} · tap for the list
+              {group.memberCount} {tx("member")}{group.memberCount === 1 ? "" : "s"} {tx("· tap for the list")}
             </small>
           </button>
-          <button className="icon-btn" onClick={openMembers} aria-label="Members">
+          <button className="icon-btn" onClick={openMembers} aria-label={tx("Members")}>
             <Users size={18} />
           </button>
         </div>
         <div className="messages" ref={listRef}>
-          {!messages && !error && <p className="group-empty">Loading messages…</p>}
+          {!messages && !error && <p className="group-empty">{tx("Loading messages…")}</p>}
           {error && <p className="group-empty">{error}</p>}
           {messages && !messages.length && (
             <p className="group-empty">
-              No messages yet. Say hello to {group.name}.
+              {tx("No messages yet. Say hello to")} {group.name}.
             </p>
           )}
           {(messages || []).map((m) => {
@@ -190,14 +191,14 @@ export function GroupChat({ group, user, close, setToast }) {
                   )}
                   {m.kind === "voice" ? (
                     <audio className="voice-message" controls preload="metadata" src={m.body}>
-                      Voice message
+                      {tx("Voice message")}
                     </audio>
                   ) : (
                     m.body
                   )}
                   <small>
                     {timeOf(m.createdAt)}
-                    {mine ? (m.pending ? " · sending" : m.failed ? " · not sent" : " · sent") : ""}
+                    {mine ? (m.pending ? tx(" · sending") : m.failed ? tx(" · not sent") : tx(" · sent")) : ""}
                   </small>
                 </div>
               </React.Fragment>
@@ -209,8 +210,8 @@ export function GroupChat({ group, user, close, setToast }) {
             ref={boxRef}
             name="message"
             rows={1}
-            aria-label={`Message ${group.name}`}
-            placeholder={`Message ${group.name}`}
+            aria-label={tx("Message {0}", group.name)}
+            placeholder={tx("Message {0}", group.name)}
             onInput={(e) => grow(e.currentTarget)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
@@ -219,10 +220,10 @@ export function GroupChat({ group, user, close, setToast }) {
               }
             }}
           />
-          <button className="send" aria-label="Send">
+          <button className="send" aria-label={tx("Send")}>
             <Send size={18} />
           </button>
-          <button type="button" className={`icon-btn voice-button ${recording ? "recording" : ""}`} onClick={toggleVoice} aria-label={recording ? "Stop voice recording" : "Record voice message"}>
+          <button type="button" className={`icon-btn voice-button ${recording ? "recording" : ""}`} onClick={toggleVoice} aria-label={recording ? tx("Stop voice recording") : tx("Record voice message")}>
             {recording ? <Square size={18} /> : <Mic size={18} />}
           </button>
         </form>
@@ -230,15 +231,15 @@ export function GroupChat({ group, user, close, setToast }) {
 
       {showMembers && (
         <div className="ui-select-scrim group-members-scrim" onMouseDown={(e) => e.target === e.currentTarget && setShowMembers(false)}>
-          <div className="ui-select-list group-members" role="dialog" aria-label="Members">
+          <div className="ui-select-list group-members" role="dialog" aria-label={tx("Members")}>
             <div className="ui-select-handle" aria-hidden="true" />
             <div className="group-members-head">
               <b>{group.name}</b>
-              <button className="icon-btn" onClick={() => setShowMembers(false)} aria-label="Close">
+              <button className="icon-btn" onClick={() => setShowMembers(false)} aria-label={tx("Close")}>
                 <X size={18} />
               </button>
             </div>
-            <small className="group-members-count">{members ? `${members.length} member${members.length === 1 ? "" : "s"}` : "Loading…"}</small>
+            <small className="group-members-count">{members ? `${members.length} member${members.length === 1 ? "" : "s"}` : tx("Loading…")}</small>
             <div className="ui-select-options">
               {(members || []).map((m) => (
                 <div key={m.userId} className="group-member">
@@ -254,7 +255,7 @@ export function GroupChat({ group, user, close, setToast }) {
                   </span>
                   {m.role === "owner" && (
                     <em className="group-role">
-                      <Crown size={13} /> Owner
+                      <Crown size={13} /> {tx("Owner")}
                     </em>
                   )}
                 </div>

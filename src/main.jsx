@@ -4,6 +4,12 @@ import { MotionConfig } from "framer-motion";
 import App from "./App.jsx";
 import "./styles.css";
 import "./theme.css";
+// Ge'ez script (Amharic, Tigrinya). Loaded only when such letters are on screen.
+import "@fontsource/noto-sans-ethiopic/ethiopic-400.css";
+import "@fontsource/noto-sans-ethiopic/ethiopic-600.css";
+import "@fontsource/noto-sans-ethiopic/ethiopic-700.css";
+import { applyDocumentLanguage } from "./i18n/index.js";
+applyDocumentLanguage();
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <MotionConfig

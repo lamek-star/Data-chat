@@ -5,6 +5,7 @@ import { Download, Trash2, TriangleAlert } from "lucide-react";
 import { deleteMyAccount, exportMyAccount } from "./cloud/cloudClient";
 import { saveFile } from "./lib/saveFile";
 
+import { tx } from "./i18n/index.js";
 const WORKSPACE_KEY = "datachat-v1";
 
 // Browsers download; the Android app opens the share sheet.
@@ -21,9 +22,9 @@ export function AccountPanel({ user, setToast }) {
     try {
       const data = await exportMyAccount();
       saveJson(data, `datachat-my-data-${new Date().toISOString().slice(0, 10)}.json`);
-      setToast("Your data was downloaded");
+      setToast(tx("Your data was downloaded"));
     } catch (e) {
-      setToast(`Download failed: ${e.message}`);
+      setToast(tx("Download failed: {0}", e.message));
     } finally {
       setBusy("");
     }
@@ -55,19 +56,19 @@ export function AccountPanel({ user, setToast }) {
     <section className="panel account-data-panel">
       <div className="panel-title">
         <div>
-          <h2>Your data</h2>
-          <p>Download a copy of everything, or close your account.</p>
+          <h2>{tx("Your data")}</h2>
+          <p>{tx("Download a copy of everything, or close your account.")}</p>
         </div>
       </div>
       <div className="account-data-actions">
         <button className="secondary" onClick={download} disabled={busy !== ""}>
           <Download size={18} />
-          {busy === "export" ? "Preparing…" : "Download my data"}
+          {busy === "export" ? tx("Preparing…") : tx("Download my data")}
         </button>
         {!confirming && (
           <button className="secondary danger" onClick={() => setConfirming(true)} disabled={busy !== ""}>
             <Trash2 size={18} />
-            Delete account
+           {tx("Delete account")}
           </button>
         )}
       </div>
@@ -76,13 +77,12 @@ export function AccountPanel({ user, setToast }) {
           <div className="account-delete-warning">
             <TriangleAlert size={20} />
             <p>
-              This deletes your account, messages, records, contacts and locked transfers from DataChat for good. It
-              can’t be undone. Download your data first if you want a copy.
+             {tx("This deletes your account, messages, records, contacts and locked transfers from DataChat for good. It can’t be undone. Download your data first if you want a copy.")}
             </p>
           </div>
           <label>
             <span>
-              Type <b>{user.email}</b> to confirm
+             {tx("Type")} <b>{user.email}</b> {tx("to confirm")}
             </span>
             <input
               value={typed}
@@ -97,11 +97,11 @@ export function AccountPanel({ user, setToast }) {
           {error && <div className="error">{error}</div>}
           <div className="modal-actions">
             <button type="button" className="secondary" onClick={() => (setConfirming(false), setTyped(""), setError(""))}>
-              Cancel
+             {tx("Cancel")}
             </button>
             <button className="primary danger-submit" disabled={!matches || busy !== ""}>
               <Trash2 size={18} />
-              {busy === "delete" ? "Deleting…" : "Delete my account"}
+              {busy === "delete" ? tx("Deleting…") : tx("Delete my account")}
             </button>
           </div>
         </form>

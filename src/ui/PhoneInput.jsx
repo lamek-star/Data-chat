@@ -11,6 +11,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Select } from "./Select";
 
+import { tx } from "../i18n/index.js";
 // [country name used in the app, ISO-ish label, dial code, local digits, grouping]
 export const DIAL_CODES = [
   ["UAE", "UAE", "971", 9, [2, 3, 4]],
@@ -105,7 +106,7 @@ export function PhoneInput({ name, defaultValue = "", required, country, country
   return (
     <span className="phone-input" ref={wrapRef}>
       <Select
-        aria-label="Country code"
+        aria-label={tx("Country code")}
         value={entry[0]}
         onChange={(e) => {
           picked.current = true;
@@ -119,7 +120,7 @@ export function PhoneInput({ name, defaultValue = "", required, country, country
             {c[1]} +{c[2]}
           </option>
         ))}
-        <option value="Other">Other (type the full number)</option>
+        <option value="Other">{tx("Other (type the full number)")}</option>
       </Select>
       <input
         type="tel"
@@ -127,7 +128,7 @@ export function PhoneInput({ name, defaultValue = "", required, country, country
         autoComplete={autoComplete === "tel" ? "tel-national" : autoComplete}
         value={group(local, entry[4])}
         placeholder={placeholder || group("5".repeat(entry[3] > 9 ? 9 : entry[3]), entry[4]).replace(/5/g, "0")}
-        aria-label="Phone number"
+        aria-label={tx("Phone number")}
         required={required}
         ref={inputRef}
         onChange={(e) => {
@@ -140,7 +141,7 @@ export function PhoneInput({ name, defaultValue = "", required, country, country
         }}
       />
       <input type="hidden" name={name} value={local ? full : ""} />
-      {local && !complete && entry[2] && <small className="phone-hint">{entry[3] - local.length} more digit{entry[3] - local.length === 1 ? "" : "s"}</small>}
+      {local && !complete && entry[2] && <small className="phone-hint">{entry[3] - local.length} {tx("more digit")}{entry[3] - local.length === 1 ? "" : "s"}</small>}
     </span>
   );
 }
