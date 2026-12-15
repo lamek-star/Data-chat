@@ -34,6 +34,12 @@ import {
   getAccessToken,
   submitReport,
   passwordSignIn,
+  passkeySignIn,
+  passkeySupport,
+  rememberedEmail,
+  joinCommunityByInvite,
+  updateCommunitySettings,
+  communityInviteLink,
   resetPasswordWithCode,
   changePassword as changeCloudPassword,
   accountHasPassword,
@@ -570,6 +576,7 @@ function growComposer(el) {
   el.style.height = `${Math.min(full, 150)}px`;
   el.style.overflowY = full > 150 ? "auto" : "hidden";
 }
+const PENDING_INVITE = "datachat.pendingInvite";
 function Icon({ name, size = 18 }) {
   const C = I[name] || I.Circle;
   return <C size={size} strokeWidth={1.8} />;
@@ -846,6 +853,12 @@ function App() {
         const groupId = target.searchParams.get("group");
         if (goTo === "portal" && groupId && /^[A-Za-z0-9_-]{6,64}$/.test(groupId))
           setTimeout(() => window.dispatchEvent(new CustomEvent("datachat:open-group", { detail: groupId })), 0);
+        const invite = target.searchParams.get("join");
+        if (goTo === "portal" && invite && /^[A-Za-z0-9 -]{4,16}$/.test(invite)) {
+          // Kept until the Groups tab opens and picks it up.
+          sessionStorage.setItem(PENDING_INVITE, invite);
+          setTimeout(() => window.dispatchEvent(new CustomEvent("datachat:join-invite", { detail: invite })), 0);
+        }
       }
     };
     const params = new URLSearchParams(window.location.search);
@@ -853,6 +866,7 @@ function App() {
       openTarget(window.location.href);
       params.delete("chat");
       params.delete("page");
+      params.delete("join");
       const rest = params.toString();
       window.history.replaceState({}, "", window.location.pathname + (rest ? `?${rest}` : ""));
     }
@@ -1126,6 +1140,25 @@ function Auth({ db, save, login }) {
     const timer = setInterval(() => setResendIn((seconds) => Math.max(0, seconds - 1)), 1000);
     return () => clearInterval(timer);
   }, [resendIn]);
+  // Fingerprint / face sign-in, once it has been set up on a device.
+  const [fingerprintReady, setFingerprintReady] = useState(false);
+  useEffect(() => {
+    if (cloudConfigured) passkeySupport().then((s) => setFingerprintReady(s.supported)).catch(() => {});
+  }, []);
+  const fingerprintSignIn = async (typedEmail) => {
+    try {
+      setBusy(true);
+      setErr("");
+      const result = await passkeySignIn(String(typedEmail || "").trim().toLowerCase());
+      announceSignIn();
+      const { cloudDb } = await loadCloudDb(result.user);
+      login(cloudDb.users[0]);
+    } catch (error) {
+      setErr(error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const resendOtp = async () => {
     if (!otpStep || resendIn > 0 || busy) return;
     try {
@@ -1354,7 +1387,7 @@ function Auth({ db, save, login }) {
           </label>}
           {(mode === "register" || (cloudConfigured && ["login", "code", "forgot"].includes(mode))) && !otpStep && !pwOffer && <label>
             Email address
-            <input name="email" type="email" required autoComplete="email" placeholder="you@example.com" />
+            <input name="email" type="email" required autoComplete="email" placeholder="you@example.com" defaultValue={mode === "login" ? rememberedEmail() : undefined} />
           </label>}
           {mode === "register" && !otpStep && (
             <label className="check-row agreement-check">
@@ -1419,6 +1452,12 @@ function Auth({ db, save, login }) {
                           : "Create free account"}
             <Icon name="ArrowRight" />
           </button>
+          {cloudConfigured && fingerprintReady && mode === "login" && !otpStep && !pwOffer && (
+            <button type="button" className="secondary fingerprint-signin" disabled={busy} onClick={(e) => fingerprintSignIn(e.currentTarget.form?.elements?.email?.value)}>
+              <Icon name="Fingerprint" />
+              Sign in with fingerprint or face
+            </button>
+          )}
           {pwOffer ? (
             <button type="button" className="link" disabled={busy} onClick={() => (announceSignIn(), loadCloudDb(pwOffer.user).then(({ cloudDb }) => login(cloudDb.users[0])).catch((e) => setErr(e.message)))}>
               Skip for now
@@ -2649,6 +2688,16 @@ function CloudCommunityManager({ user, setToast }) {
   const [busy, setBusy] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [chatId, setChatId] = useState(() => new URLSearchParams(window.location.search).get("group") || "");
+  // An invite link (?join=CODE) opens the "join with a code" window, filled in.
+  const [inviteOpen, setInviteOpen] = useState(() => sessionStorage.getItem(PENDING_INVITE) || "");
+  useEffect(() => sessionStorage.removeItem(PENDING_INVITE), []);
+  const [created, setCreated] = useState(null); // { name, inviteCode } after starting a private group
+  const [settingsId, setSettingsId] = useState("");
+  useEffect(() => {
+    const open = (e) => (sessionStorage.removeItem(PENDING_INVITE), setInviteOpen(e.detail || " "));
+    window.addEventListener("datachat:join-invite", open);
+    return () => window.removeEventListener("datachat:join-invite", open);
+  }, []);
   // A tapped group notification opens that group's chat.
   useEffect(() => {
     const open = (e) => setChatId(e.detail);
@@ -2699,12 +2748,25 @@ function CloudCommunityManager({ user, setToast }) {
   const createGroup = (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget));
+    let result;
     act(
       "create",
-      () => createCommunity({ ...f, allowSubgroups: f.allowSubgroups === "on" }),
-      `${f.name} created. Share its name so people can ask to join.`,
-    ).then((ok) => ok && setCreateOpen(false));
+      async () => (result = await createCommunity({ ...f, allowSubgroups: f.allowSubgroups === "on", requireApproval: f.requireApproval === "on" })),
+      f.visibility === "private" ? `${f.name} created. Share its invite code with the people you want in.` : `${f.name} created. People can find it in Community.`,
+    ).then((ok) => {
+      if (!ok) return;
+      setCreateOpen(false);
+      if (result?.inviteCode) setCreated({ name: f.name, inviteCode: result.inviteCode });
+    });
   };
+  const joinWithCode = (e) => {
+    e.preventDefault();
+    const code = String(new FormData(e.currentTarget).get("code") || "");
+    act("invite", () => joinCommunityByInvite(code), (r) => (r.status === "member" ? `You joined ${r.name}` : `Request sent to the owner of ${r.name}`)).then(
+      (ok) => ok && setInviteOpen(""),
+    );
+  };
+  const settingsGroup = settingsId && groups?.find((g) => g.id === settingsId && g.canManage);
   const waiting = list.reduce((n, g) => n + (g.pendingRequests?.length || 0), 0);
   return (
     <section className="community-hub">
@@ -2715,10 +2777,16 @@ function CloudCommunityManager({ user, setToast }) {
             Join a community, or start a local group beneath one. You approve who joins the groups you start.
           </p>
         </div>
-        <button className="primary" onClick={() => setCreateOpen(true)} disabled={!eligibleParents.length}>
-          <Icon name="UsersRound" />
-          Start a group
-        </button>
+        <div className="community-title-actions">
+          <button className="secondary" onClick={() => setInviteOpen(" ")}>
+            <Icon name="Ticket" />
+            Join with a code
+          </button>
+          <button className="primary" onClick={() => setCreateOpen(true)} disabled={!eligibleParents.length}>
+            <Icon name="UsersRound" />
+            Start a group
+          </button>
+        </div>
       </div>
       {error && <div className="error">{error}</div>}
       {!groups && !error && <p className="muted">Loading communities…</p>}
@@ -2761,6 +2829,13 @@ function CloudCommunityManager({ user, setToast }) {
                       <Icon name={group.adminRun ? "ShieldCheck" : "UserRound"} />
                       {group.adminRun ? "Open to everyone" : `Started by ${group.ownerName || "a member"}`}
                     </span>
+                    {!group.adminRun && (
+                      <span className={group.visibility === "private" ? "privacy-chip private" : "privacy-chip"}>
+                        <Icon name={group.visibility === "private" ? "Lock" : "Globe"} />
+                        {group.visibility === "private" ? "Private" : "Public"}
+                        {group.requireApproval ? " · approval" : " · open"}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -2771,7 +2846,12 @@ function CloudCommunityManager({ user, setToast }) {
                     Open chat
                   </button>
                 )}
-                {group.myRole === "owner" && <span className="badge completed" style={{ textTransform: "none" }}>You run this group</span>}
+                {group.canManage && (
+                  <button className="secondary" onClick={() => setSettingsId(group.id)}>
+                    <Icon name="Settings2" />
+                    Settings
+                  </button>
+                )}
                 {group.myRole === "member" && (
                   <button className="secondary" disabled={busy === group.id} onClick={() => act(group.id, () => leaveCommunity(group.id), `You left ${group.name}`)}>
                     Leave
@@ -2790,7 +2870,7 @@ function CloudCommunityManager({ user, setToast }) {
                       act(group.id, () => joinCommunity(group.id), (r) => (r.status === "member" ? `You joined ${group.name}` : `Request sent to the owner of ${group.name}`))
                     }
                   >
-                    {group.adminRun ? "Join" : group.myRequest === "declined" ? "Ask again" : "Request to join"}
+                    {group.adminRun || !group.requireApproval ? "Join" : group.myRequest === "declined" ? "Ask again" : "Request to join"}
                   </button>
                 )}
               </div>
@@ -2854,6 +2934,32 @@ function CloudCommunityManager({ user, setToast }) {
               Purpose
               <textarea name="purpose" required minLength="12" maxLength="400" placeholder="What this group is for" />
             </label>
+            <fieldset className="privacy-choice">
+              <legend>Who can find this group?</legend>
+              <label>
+                <input type="radio" name="visibility" value="public" defaultChecked />
+                <span>
+                  <Icon name="Globe" />
+                  <b>Public</b>
+                  <small>Everyone sees it in Community and can ask to join.</small>
+                </span>
+              </label>
+              <label>
+                <input type="radio" name="visibility" value="private" />
+                <span>
+                  <Icon name="Lock" />
+                  <b>Private</b>
+                  <small>Hidden. Only people you give the invite code can join.</small>
+                </span>
+              </label>
+            </fieldset>
+            <label className="check-row">
+              <input type="checkbox" name="requireApproval" defaultChecked />
+              <span>
+                <b>Approve new members</b>
+                <small>You accept each person before they join. Turn off to let them in at once.</small>
+              </span>
+            </label>
             <label className="check-row">
               <input type="checkbox" name="allowSubgroups" />
               <span>
@@ -2868,8 +2974,141 @@ function CloudCommunityManager({ user, setToast }) {
           </form>
         </Modal>
       )}
+      {inviteOpen && (
+        <Modal title="Join with a code" close={() => setInviteOpen("")}>
+          <form className="form" onSubmit={joinWithCode}>
+            <p className="muted">Private groups don't show in the list. Type the 8-character code the group's owner gave you.</p>
+            <label>
+              Invite code
+              <input
+                name="code"
+                required
+                autoFocus
+                autoCapitalize="characters"
+                autoComplete="off"
+                spellCheck="false"
+                maxLength="12"
+                className="invite-input"
+                defaultValue={inviteOpen.trim()}
+                placeholder="ABCD 2345"
+              />
+            </label>
+            <button className="primary" disabled={busy === "invite"}>
+              <Icon name="LogIn" />
+              {busy === "invite" ? "Joining…" : "Join group"}
+            </button>
+          </form>
+        </Modal>
+      )}
+      {created && (
+        <Modal title={`${created.name} is ready`} close={() => setCreated(null)}>
+          <div className="form">
+            <InviteCodeCard name={created.name} code={created.inviteCode} setToast={setToast} />
+          </div>
+        </Modal>
+      )}
+      {settingsGroup && (
+        <GroupSettingsModal group={settingsGroup} setToast={setToast} close={() => setSettingsId("")} reload={load} />
+      )}
       {chatGroup && <GroupChat group={chatGroup} user={user} setToast={setToast} close={() => (setChatId(""), load())} />}
     </section>
+  );
+}
+
+/** Shows a private group's invite code with Copy and Share. */
+function InviteCodeCard({ name, code, setToast, compact = false }) {
+  const link = communityInviteLink(code);
+  const pretty = `${code.slice(0, 4)} ${code.slice(4)}`;
+  const text = `Join my private group "${name}" on DataChat. Invite code: ${pretty}\n${link}`;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setToast("Invite copied");
+    } catch {
+      setToast(`Invite code: ${pretty}`);
+    }
+  };
+  const share = async () => {
+    try {
+      if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("Share")) await NativeShare.share({ title: `Join ${name}`, text, dialogTitle: "Share invite" });
+      else if (navigator.share) await navigator.share({ title: `Join ${name}`, text });
+      else return copy();
+    } catch (e) {
+      if (e?.name !== "AbortError" && !/cancel/i.test(String(e?.message || e))) setToast("Sharing failed; use Copy instead");
+    }
+  };
+  return (
+    <div className="invite-card">
+      {!compact && <p className="muted">Only people with this code can find and join the group. Share it with the people you want in.</p>}
+      <div className="invite-code" aria-label="Invite code">{pretty}</div>
+      <div className="invite-actions">
+        <button className="secondary" onClick={copy}>
+          <Icon name="Copy" />
+          Copy
+        </button>
+        <button className="primary" onClick={share}>
+          <Icon name="Share2" />
+          Share invite
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Owner: public or private, approval on or off, and a new invite code. */
+function GroupSettingsModal({ group, setToast, close, reload }) {
+  const [busy, setBusy] = useState(false);
+  const save = async (changes, done) => {
+    setBusy(true);
+    try {
+      await updateCommunitySettings({ id: group.id, ...changes });
+      setToast(done);
+      reload();
+    } catch (e) {
+      setToast(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const isPrivate = group.visibility === "private";
+  return (
+    <Modal title={`${group.name} settings`} close={close}>
+      <div className="form">
+        <div className="seg-tabs" role="tablist" aria-label="Who can find this group">
+          <button role="tab" aria-selected={!isPrivate} className={!isPrivate ? "active" : ""} disabled={busy} onClick={() => isPrivate && save({ visibility: "public" }, `${group.name} is now public`)}>
+            <Icon name="Globe" /> Public
+          </button>
+          <button role="tab" aria-selected={isPrivate} className={isPrivate ? "active" : ""} disabled={busy} onClick={() => !isPrivate && save({ visibility: "private" }, `${group.name} is now private`)}>
+            <Icon name="Lock" /> Private
+          </button>
+        </div>
+        <p className="muted">{isPrivate ? "Hidden from the list. Only people with the invite code can join." : "Everyone sees this group in Community."}</p>
+        <label className="check-row">
+          <input
+            type="checkbox"
+            checked={group.requireApproval}
+            disabled={busy}
+            onChange={(e) => save({ requireApproval: e.target.checked }, e.target.checked ? "New members now need your approval" : "People now join at once")}
+          />
+          <span>
+            <b>Approve new members</b>
+            <small>{group.requireApproval ? "You accept each person before they join." : "People join at once, without waiting for you."}</small>
+          </span>
+        </label>
+        {isPrivate && group.inviteCode && (
+          <>
+            <InviteCodeCard name={group.name} code={group.inviteCode} setToast={setToast} compact />
+            <button
+              className="link danger-link"
+              disabled={busy}
+              onClick={() => confirm("Make a new invite code? The old code stops working.") && save({ resetInvite: true }, "New invite code made; the old one no longer works")}
+            >
+              Make a new code (the old one stops working)
+            </button>
+          </>
+        )}
+      </div>
+    </Modal>
   );
 }
 

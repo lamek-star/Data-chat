@@ -16,6 +16,7 @@ import {
 import { isoBase64URL } from "@simplewebauthn/server/helpers";
 import { ApiError } from "./data.js";
 import { apkKeyHash, parseFingerprints } from "./assetlinks.js";
+import { createSession } from "./auth.js";
 
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const MAX_PASSKEYS = 10;
@@ -231,4 +232,67 @@ export async function openSeal(env, user, { code, response }) {
   ]);
   const sender = await env.DB.prepare("SELECT display_name FROM users WHERE id = ?").bind(seal.sender_id).first();
   return { id: seal.id, senderName: sender?.display_name, createdAt: new Date(seal.created_at).toISOString(), details: JSON.parse(seal.details) };
+}
+
+// ------------------------------------------- sign in with fingerprint --
+//
+// Like banking apps: once a member has set up fingerprint / face unlock on a
+// device (a passkey), they can sign in with it instead of a password. The
+// device proves it holds a passkey registered to an account, with user
+// verification (biometric or device PIN); only then is a session opened.
+
+/**
+ * A one-time challenge. With the member's email (the app remembers it on the
+ * device) the phone is asked for that account's passkeys; without it, for any
+ * DataChat passkey it holds. An unknown email gets the same answer, so this
+ * can't be used to find out who has an account.
+ */
+export async function passkeyLoginOptions(env, { email } = {}, now = Date.now()) {
+  await env.DB.prepare("DELETE FROM webauthn_login_challenges WHERE expires_at < ?").bind(now).run();
+  let allowCredentials = [];
+  const address = String(email ?? "").trim().toLowerCase();
+  if (address) {
+    const { results } = await env.DB.prepare(
+      "SELECT p.credential_id, p.transports FROM passkeys p JOIN users u ON u.id = p.user_id WHERE lower(u.email) = ?",
+    ).bind(address).all();
+    allowCredentials = results.map((k) => ({ id: k.credential_id, transports: transportsOf(k) }));
+  }
+  const { rpID } = webauthnConfig(env);
+  const options = await generateAuthenticationOptions({ rpID, allowCredentials, userVerification: "required" });
+  const challengeId = crypto.randomUUID();
+  await env.DB.prepare("INSERT INTO webauthn_login_challenges (id, challenge, expires_at) VALUES (?, ?, ?)")
+    .bind(challengeId, options.challenge, now + CHALLENGE_TTL_MS).run();
+  return { options, challengeId };
+}
+
+/** Checks the fingerprint (passkey) answer and opens a session, like a password sign-in. */
+export async function passkeyLogin(env, { challengeId, response } = {}, now = Date.now()) {
+  const row = UUID.test(String(challengeId ?? ""))
+    ? await env.DB.prepare("SELECT * FROM webauthn_login_challenges WHERE id = ?").bind(challengeId).first()
+    : null;
+  if (row) await env.DB.prepare("DELETE FROM webauthn_login_challenges WHERE id = ?").bind(row.id).run(); // single use
+  if (!row || row.expires_at <= now) throw new ApiError(400, "Start again: the fingerprint request expired.");
+  const key = await env.DB.prepare("SELECT * FROM passkeys WHERE credential_id = ?").bind(String(response?.id || "")).first();
+  if (!key) throw new ApiError(401, "This fingerprint isn't set up for DataChat on this device. Sign in with your password, then turn it on in Settings.");
+  const { rpID, origins } = webauthnConfig(env);
+  let verification;
+  try {
+    verification = await verifyAuthenticationResponse({
+      response,
+      expectedChallenge: row.challenge,
+      expectedOrigin: origins,
+      expectedRPID: rpID,
+      requireUserVerification: true,
+      credential: { id: key.credential_id, publicKey: isoBase64URL.toBuffer(key.public_key), counter: key.counter, transports: transportsOf(key) },
+    });
+  } catch (error) {
+    throw new ApiError(401, `Fingerprint sign-in failed: ${error.message}`);
+  }
+  if (!verification.verified || !verification.authenticationInfo.userVerified) throw new ApiError(401, "Fingerprint sign-in failed.");
+  const user = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(key.user_id).first();
+  if (!user) throw new ApiError(401, "Fingerprint sign-in failed.");
+  if (user.status === "suspended") throw new ApiError(403, "This account is suspended. Contact support.");
+  await env.DB.prepare("UPDATE passkeys SET counter = ?, last_used_at = ? WHERE credential_id = ?")
+    .bind(verification.authenticationInfo.newCounter, now, key.credential_id).run();
+  return createSession(env, user, now);
 }

@@ -43,6 +43,8 @@ import { requestLocation } from "./email.js";
 import { deleteAccount, exportAccount } from "./account.js";
 import {
   createCommunity,
+  joinByInvite,
+  updateCommunitySettings,
   createOffer,
   decideJoinRequest,
   joinCommunity,
@@ -62,6 +64,8 @@ import {
   listSeals,
   openSeal,
   openSealOptions,
+  passkeyLogin,
+  passkeyLoginOptions,
   passkeyRegistrationOptions,
   removePasskey,
   verifyPasskeyRegistration,
@@ -146,6 +150,17 @@ async function authRoutes(request, env, url) {
     const payload = body.client === "native" ? { user, token, expiresAt } : { user, expiresAt };
     return json(request, env, payload, 200, { "Set-Cookie": sessionCookie(token) });
   }
+  // Sign in with fingerprint / face (a passkey set up in Settings).
+  if (url.pathname === "/api/auth/passkey/options" && request.method === "POST") {
+    const body = await readJson(request);
+    return json(request, env, await passkeyLoginOptions(env, { email: body.email }));
+  }
+  if (url.pathname === "/api/auth/passkey/login" && request.method === "POST") {
+    const body = await readJson(request);
+    const { token, user, expiresAt } = await passkeyLogin(env, { challengeId: body.challengeId, response: body.response });
+    const payload = body.client === "native" ? { user, token, expiresAt } : { user, expiresAt };
+    return json(request, env, payload, 200, { "Set-Cookie": sessionCookie(token) });
+  }
   if (url.pathname === "/api/auth/password/reset" && request.method === "POST") {
     const body = await readJson(request);
     const { token, user, expiresAt } = await resetPassword(env, { email: body.email, code: body.code, key: body.key, ip });
@@ -213,6 +228,8 @@ async function memberRoutes(request, env, url, user) {
   if (pathname === "/api/rates/offers/withdraw" && m === "POST") return json(request, env, await withdrawOffer(env, user, await readJson(request)));
   if (pathname === "/api/communities" && m === "GET") return json(request, env, { communities: await listCommunities(env, user) });
   if (pathname === "/api/communities" && m === "POST") return json(request, env, await createCommunity(env, user, await readJson(request)));
+  if (pathname === "/api/communities/invite" && m === "POST") return json(request, env, await joinByInvite(env, user, await readJson(request)));
+  if (pathname === "/api/communities/settings" && m === "POST") return json(request, env, await updateCommunitySettings(env, user, await readJson(request)));
   if (pathname === "/api/communities/join" && m === "POST") return json(request, env, await joinCommunity(env, user, await readJson(request)));
   if (pathname === "/api/communities/decide" && m === "POST") return json(request, env, await decideJoinRequest(env, user, await readJson(request)));
   if (pathname === "/api/communities/messages" && m === "GET")
@@ -347,7 +364,7 @@ export async function handleApi(request, env, deps = {}) {
       return json(request, env, { url: session.url });
     }
 
-    const known = /^\/api\/(data|profiles?|profile\/photo|messages(\/read)?|pro\/redeem|reports|push\/(config|subscribe|unsubscribe)|rates\/offers(\/withdraw)?|communities(\/(join|decide|leave|messages|members))?|account\/(export|delete)|passkeys(\/register\/(options|verify)|\/remove)?|sealed(\/open(\/options)?)?|receipts(\/(respond|cancel|device-key|offline))?|credit(\/(community|community\/entries|entries|senders|grant|repayment|deliver|reverse))?)$/.test(url.pathname);
+    const known = /^\/api\/(data|profiles?|profile\/photo|messages(\/read)?|pro\/redeem|reports|push\/(config|subscribe|unsubscribe)|rates\/offers(\/withdraw)?|communities(\/(join|invite|settings|decide|leave|messages|members))?|account\/(export|delete)|passkeys(\/register\/(options|verify)|\/remove)?|sealed(\/open(\/options)?)?|receipts(\/(respond|cancel|device-key|offline))?|credit(\/(community|community\/entries|entries|senders|grant|repayment|deliver|reverse))?)$/.test(url.pathname);
     if (known) {
       if (!user) return json(request, env, { error: "Sign in to continue." }, 401);
       const response = await memberRoutes(request, env, url, user);

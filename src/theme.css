@@ -1866,3 +1866,107 @@ aside nav button {
 .credit-my-export {
   justify-self: start;
 }
+
+/* ---- Public / private groups, invite codes, fingerprint sign-in ---- */
+.community-title-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.privacy-choice {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.privacy-choice legend {
+  padding: 0;
+  margin-bottom: 6px;
+  color: var(--ink-2);
+  font-size: 0.92rem;
+}
+.privacy-choice label {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+.privacy-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.privacy-choice label > span {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  column-gap: 10px;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  background: var(--card2);
+  transition: border-color 0.15s, background 0.15s;
+}
+.privacy-choice label > span svg {
+  grid-row: span 2;
+  color: var(--muted);
+}
+.privacy-choice small {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.privacy-choice input:checked + span {
+  border-color: var(--gold);
+  background: rgba(242, 166, 121, 0.1);
+}
+.privacy-choice input:checked + span svg {
+  color: var(--gold);
+}
+.privacy-choice input:focus-visible + span {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.privacy-chip {
+  color: var(--ink-2);
+}
+.privacy-chip.private {
+  color: var(--gold2);
+}
+.invite-card {
+  display: grid;
+  gap: 12px;
+}
+.invite-card p {
+  margin: 0;
+}
+.invite-code {
+  font: 600 1.9rem/1.2 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  letter-spacing: 0.18em;
+  text-align: center;
+  padding: 16px 10px;
+  border: 1px dashed var(--gold);
+  border-radius: 16px;
+  color: var(--gold2);
+  background: rgba(242, 166, 121, 0.07);
+  user-select: all;
+}
+.invite-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.invite-input {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+.danger-link {
+  color: var(--red) !important;
+  justify-self: start;
+}
+.fingerprint-signin {
+  width: 100%;
+  justify-content: center;
+  margin-top: 8px;
+}

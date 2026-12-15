@@ -78,7 +78,7 @@ export function PasskeyPanel({ setToast }) {
     setBusy(true);
     try {
       await registerPasskey(deviceLabel());
-      setToast("Fingerprint unlock is set up on this device");
+      setToast("Done. Next time, sign in with your fingerprint or face on this device.");
       refresh();
     } catch (error) {
       setToast(error.message);
@@ -100,9 +100,9 @@ export function PasskeyPanel({ setToast }) {
       <div className="panel-title">
         <div>
           <h3>
-            <Fingerprint size={18} /> Fingerprint unlock
+            <Fingerprint size={18} /> Fingerprint sign-in and unlock
           </h3>
-          <p>Locked transfers sent to you open only after your fingerprint, face or device PIN on a registered device.</p>
+          <p>Sign in with your fingerprint, face or device PIN instead of your password, on any device you set up here. Locked transfers sent to you open the same way.</p>
         </div>
       </div>
       {devices?.length ? (

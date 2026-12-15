@@ -168,6 +168,8 @@ const communityRow = (r) => ({
   ownerName: r.owner_name || null,
   adminRun: !r.owner_id,
   allowSubgroups: Boolean(r.allow_subgroups),
+  visibility: r.visibility === "private" ? "private" : "public",
+  requireApproval: r.require_approval === undefined ? Boolean(r.owner_id) : Boolean(r.require_approval),
   status: r.status,
   memberCount: Number(r.member_count) || 0,
   createdAt: new Date(r.created_at).toISOString(),
@@ -190,12 +192,20 @@ export async function listCommunities(env, user) {
     ).bind(user.id).all(),
   ]);
   const roles = new Map(mine.map((m) => [m.community_id, m.role]));
-  return rows.map((r) => {
+  const isAdmin = user.role === "admin";
+  // A private group is visible only to its members, its owner, people with a
+  // request, and DataChat admins. Everyone else doesn't learn it exists.
+  const visible = rows.filter(
+    (r) => r.visibility !== "private" || roles.has(r.id) || r.owner_id === user.id || isAdmin || requests.some((q) => q.community_id === r.id && q.user_id === user.id),
+  );
+  return visible.map((r) => {
     const c = communityRow(r);
     const myRequest = requests.find((q) => q.community_id === c.id && q.user_id === user.id);
     const isOwner = c.ownerId === user.id;
     return {
       ...c,
+      // Only the owner (or an admin) sees and shares the invite code.
+      inviteCode: isOwner || isAdmin ? r.invite_code || null : null,
       myRole: roles.get(c.id) || null,
       myRequest: myRequest && !roles.has(c.id) ? myRequest.status : null,
       canManage: isOwner,
@@ -221,8 +231,19 @@ function communityFields(body) {
     location: text(body.location, { max: 80, min: 2, label: "Location" }),
     purpose: text(body.purpose, { max: 400, min: 12, label: "Purpose" }),
     allowSubgroups: body.allowSubgroups === true || body.allowSubgroups === "on",
+    visibility: body.visibility === "private" ? "private" : "public",
+    // Approval is on unless the owner turns it off.
+    requireApproval: !(body.requireApproval === false || body.requireApproval === "off" || body.requireApproval === "false"),
   };
 }
+
+// Invite codes: 8 characters without look-alikes (no 0/O, 1/I/L).
+const INVITE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+function newInviteCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  return [...bytes].map((b) => INVITE_ALPHABET[b % INVITE_ALPHABET.length]).join("");
+}
+const normalizeInvite = (value) => String(value ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 export async function createCommunity(env, user, body = {}, now = Date.now()) {
   const parent = await activeCommunity(env, body.parentId);
@@ -237,20 +258,54 @@ export async function createCommunity(env, user, body = {}, now = Date.now()) {
   const id = `community-${crypto.randomUUID()}`;
   await env.DB.batch([
     env.DB.prepare(
-      "INSERT INTO communities (id, name, location, purpose, parent_id, level, owner_id, allow_subgroups, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)",
-    ).bind(id, f.name, f.location, f.purpose, parent.id, parent.level + 1, user.id, f.allowSubgroups ? 1 : 0, now),
+      `INSERT INTO communities (id, name, location, purpose, parent_id, level, owner_id, allow_subgroups, status, created_at, visibility, require_approval, invite_code)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)`,
+    ).bind(id, f.name, f.location, f.purpose, parent.id, parent.level + 1, user.id, f.allowSubgroups ? 1 : 0, now, f.visibility, f.requireApproval ? 1 : 0, f.visibility === "private" ? newInviteCode() : null),
     env.DB.prepare("INSERT INTO community_members (community_id, user_id, role, joined_at) VALUES (?, ?, 'owner', ?)").bind(id, user.id, now),
   ]);
   await postNotice(env, id, `${user.display_name || "A member"} started ${f.name}`, now);
-  return { id };
+  const created = await env.DB.prepare("SELECT invite_code FROM communities WHERE id = ?").bind(id).first();
+  return { id, inviteCode: created?.invite_code || null };
 }
 
-/** Admin-run communities: join at once. Member groups: ask the owner. */
+/** Public groups: join from the list. Private groups: only with their invite code (joinByInvite). */
 export async function joinCommunity(env, user, { id } = {}, now = Date.now()) {
   const community = await activeCommunity(env, id);
   const member = await env.DB.prepare("SELECT 1 FROM community_members WHERE community_id = ? AND user_id = ?").bind(id, user.id).first();
   if (member) return { status: "member" };
-  if (!community.owner_id) {
+  // Same answer as a group that doesn't exist: a private group isn't revealed.
+  if (community.visibility === "private") throw new ApiError(404, "Community not found.");
+  return admit(env, user, community, now);
+}
+
+/** Join with an invite code (or the ?join= link): the way into a private group. */
+export async function joinByInvite(env, user, { code } = {}, now = Date.now()) {
+  const invite = normalizeInvite(code);
+  if (invite.length !== 8) throw new ApiError(400, "An invite code has 8 letters and numbers.");
+  const community = await env.DB.prepare("SELECT * FROM communities WHERE invite_code = ? AND status = 'active'").bind(invite).first();
+  if (!community) throw new ApiError(404, "That invite code doesn't match a group. Ask the owner for a new one.");
+  const member = await env.DB.prepare("SELECT 1 FROM community_members WHERE community_id = ? AND user_id = ?").bind(community.id, user.id).first();
+  if (member) return { status: "member", id: community.id, name: community.name };
+  return { ...(await admit(env, user, community, now)), id: community.id, name: community.name };
+}
+
+/** Owner: make the group public or private, turn approval on or off, or get a new invite code. */
+export async function updateCommunitySettings(env, user, body = {}) {
+  const community = await activeCommunity(env, body.id);
+  if (community.owner_id !== user.id && user.role !== "admin") throw new ApiError(403, "Only the group's owner can change its settings.");
+  const visibility = body.visibility === undefined ? community.visibility : body.visibility === "private" ? "private" : "public";
+  const requireApproval = body.requireApproval === undefined ? Boolean(community.require_approval) : body.requireApproval === true;
+  let inviteCode = community.invite_code;
+  if ((visibility === "private" && !inviteCode) || body.resetInvite === true) inviteCode = newInviteCode();
+  await env.DB.prepare("UPDATE communities SET visibility = ?, require_approval = ?, invite_code = ? WHERE id = ?")
+    .bind(visibility, requireApproval ? 1 : 0, inviteCode, community.id).run();
+  return { id: community.id, visibility, requireApproval, inviteCode };
+}
+
+/** Let someone in: at once, or as a request for the owner, as the owner chose. */
+async function admit(env, user, community, now) {
+  const id = community.id;
+  if (!community.owner_id || !community.require_approval) {
     await env.DB.prepare("INSERT OR IGNORE INTO community_members (community_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?)").bind(id, user.id, now).run();
     await postNotice(env, id, `${user.display_name || "A member"} joined`, now);
     return { status: "member" };

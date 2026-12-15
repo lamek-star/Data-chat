@@ -140,6 +140,7 @@ export async function verifyEmailCode(email, code, profile, password) {
 function signedIn(result) {
   if (result.token) storage.set(result.token);
   currentUser = result.user;
+  if (result.user?.email) rememberEmail(result.user.email);
   return { user: toAuthUser(result.user), hasPassword: Boolean(result.user?.hasPassword) };
 }
 
@@ -397,6 +398,39 @@ export async function registerPasskey(deviceName) {
   return api("/api/passkeys/register/verify", { method: "POST", body: { response, deviceName } });
 }
 
+// The email of the last account that signed in on this device, so the
+// fingerprint button can ask the phone for that account's passkey.
+const LAST_EMAIL = "datachat.lastEmail";
+export const rememberedEmail = () => {
+  try {
+    return localStorage.getItem(LAST_EMAIL) || "";
+  } catch {
+    return "";
+  }
+};
+export const rememberEmail = (email) => {
+  try {
+    if (email) localStorage.setItem(LAST_EMAIL, String(email).trim().toLowerCase());
+  } catch {
+    /* private mode: nothing to remember */
+  }
+};
+
+/** Sign in with fingerprint / face: the passkey set up in Settings opens a session. */
+export async function passkeySignIn(email) {
+  const { startAuthentication } = await import("@simplewebauthn/browser");
+  const { options, challengeId } = await api("/api/auth/passkey/options", { method: "POST", body: { email: email || rememberedEmail() || undefined } });
+  let response;
+  try {
+    response = await startAuthentication({ optionsJSON: options });
+  } catch (error) {
+    throw new Error(error.name === "NotAllowedError" ? "Fingerprint sign-in was cancelled." : error.message);
+  }
+  const result = signedIn(await api("/api/auth/passkey/login", { method: "POST", body: { challengeId, response, client: isNative() ? "native" : undefined } }));
+  rememberEmail(result.user?.email);
+  return result;
+}
+
 export async function removePasskey(id) {
   return api("/api/passkeys/remove", { method: "POST", body: { id } });
 }
@@ -484,6 +518,19 @@ export async function listCommunities() {
 export async function createCommunity(group) {
   return api("/api/communities", { method: "POST", body: group });
 }
+/** Join with an invite code; returns { status, id, name }. */
+export async function joinCommunityByInvite(code) {
+  return api("/api/communities/invite", { method: "POST", body: { code } });
+}
+/** Owner: { id, visibility?, requireApproval?, resetInvite? } */
+export async function updateCommunitySettings(settings) {
+  return api("/api/communities/settings", { method: "POST", body: settings });
+}
+/** The link that opens the invite in DataChat. */
+export const communityInviteLink = (code) => {
+  const base = API_BASE || (typeof location !== "undefined" ? location.origin : "https://datachat.harmongt.uk");
+  return `${base}/?page=portal&join=${encodeURIComponent(code)}`;
+};
 export async function joinCommunity(id) {
   return api("/api/communities/join", { method: "POST", body: { id } });
 }
