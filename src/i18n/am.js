@@ -969,4 +969,7 @@ export default {
   "redeemed": "ጥቅም ላይ ውሏል",
   "This device has no fingerprint, face or PIN unlock.": "ይህ መሣሪያ የጣት አሻራ፣ የፊት ወይም የፒን መክፈቻ የለውም።",
   "This device has no fingerprint, face or PIN unlock set up.": "በዚህ መሣሪያ ላይ የጣት አሻራ፣ የፊት ወይም የፒን መክፈቻ አልተዘጋጀም።",
+  "In {0} only; other currencies are not added in.": "በ{0} ብቻ፤ ሌሎች ገንዘቦች አልተደመሩም።",
+  "Sender": "ላኪ",
+  "Note": "ማስታወሻ",
 };

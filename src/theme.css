@@ -2364,3 +2364,42 @@ textarea {
     gap: 4px;
   }
 }
+
+/* ---- Locked transfer result: the sentence reads as one line of text and the
+   buttons share the full width (they shrank to their text and wrapped). ---- */
+.locked-result p {
+  display: block;
+  justify-self: stretch;
+  line-height: 1.45;
+}
+.locked-result p svg {
+  vertical-align: -2px;
+  margin-inline-end: 4px;
+}
+.locked-result .share-actions {
+  justify-self: stretch;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+}
+.locked-result .share-actions button {
+  white-space: nowrap;
+}
+
+/* ---- Opened locked transfer: room at the sides, the "opened" line reads as
+   one sentence, and labels such as "Note" never break inside the word. ---- */
+.seal-opened {
+  padding: 16px 20px 20px;
+}
+.seal-locked {
+  padding: 18px 20px 22px;
+}
+.seal-badge {
+  display: block;
+  line-height: 1.45;
+}
+.seal-badge svg {
+  vertical-align: -3px;
+  margin-inline-end: 6px;
+}
+.seal-opened dt {
+  flex: none;
+}

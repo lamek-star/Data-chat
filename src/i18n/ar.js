@@ -970,4 +970,7 @@ export default {
   "redeemed": "مستخدم",
   "This device has no fingerprint, face or PIN unlock.": "هذا الجهاز لا يحتوي على فتح بالبصمة أو الوجه أو رمز PIN.",
   "This device has no fingerprint, face or PIN unlock set up.": "لم يتم إعداد فتح بالبصمة أو الوجه أو رمز PIN على هذا الجهاز.",
+  "In {0} only; other currencies are not added in.": "بعملة {0} فقط؛ لا تُجمع العملات الأخرى.",
+  "Sender": "المرسل",
+  "Note": "ملاحظة",
 };

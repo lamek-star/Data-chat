@@ -478,6 +478,24 @@ const money = (n, c = "USD") =>
     currency: c,
     maximumFractionDigits: 0,
   }).format(+n || 0);
+/** Totals per currency, largest first: [["ERN", 5000], ["AED", 1200]]. */
+const totalsByCurrency = (list) =>
+  Object.entries(
+    list.reduce((a, x) => {
+      const c = x.currency || "USD";
+      a[c] = (a[c] || 0) + (+x.amount || 0);
+      return a;
+    }, {}),
+  ).sort((a, b) => b[1] - a[1]);
+/** "ERN 5,000", "ERN 5,000 · AED 1,200", "ERN 5,000 · AED 1,200 · +2": amounts
+ * in different currencies are never added together. */
+const moneyTotals = (list) => {
+  const totals = totalsByCurrency(list);
+  // Nothing to count: a plain 0, not "$0" in a currency nobody used.
+  if (!totals.length) return "0";
+  const shown = totals.slice(0, 2).map(([c, v]) => money(v, c));
+  return totals.length > 2 ? [...shown, `+${totals.length - 2}`].join(" · ") : shown.join(" · ");
+};
 const today = () => new Date().toISOString().slice(0, 10);
 const uid = (p = "id") =>
   p + "-" + Date.now().toString(36) + crypto.randomUUID().slice(0, 6);
@@ -4693,13 +4711,13 @@ function Stats({ records }) {
       <Stat
         icon="WalletCards"
         label={tx("Total volume")}
-        value={money(records.reduce((a, x) => a + x.amount, 0))}
+        value={moneyTotals(records)}
         note={tx("{0} transactions", records.length)}
       />
       <Stat
         icon="BadgeCheck"
         label={tx("Completed")}
-        value={money(completed.reduce((a, x) => a + x.amount, 0))}
+        value={moneyTotals(completed)}
         note={tx("{0} cleared", completed.length)}
       />
       <Stat
@@ -5527,6 +5545,13 @@ function Review({ records, close, update }) {
 }
 function Reports({ db, user, setToast }) {
   const rows = db.records.filter((x) => x.owner === user.id),
+    // The charts add amounts up, so they show one currency: the most used one.
+    currencies = totalsByCurrency(rows).map(([c]) => c),
+    mainCurrency =
+      currencies.sort(
+        (a, b) => rows.filter((r) => (r.currency || "USD") === b).length - rows.filter((r) => (r.currency || "USD") === a).length,
+      )[0] || "USD",
+    chartRows = rows.filter((r) => (r.currency || "USD") === mainCurrency),
     months = [
       "Jan",
       "Feb",
@@ -5543,18 +5568,19 @@ function Reports({ db, user, setToast }) {
     ],
     monthly = months.map((m, i) => ({
       name: m,
-      value: rows
+      value: chartRows
         .filter(
           (r) => new Date(r.date).getMonth() === i && r.status === "Completed",
         )
         .reduce((a, x) => a + x.amount, 0),
     })),
     cats = Object.entries(
-      rows.reduce(
+      chartRows.reduce(
         (a, r) => ((a[r.category] = (a[r.category] || 0) + r.amount), a),
         {},
       ),
     ).map(([name, value]) => ({ name, value })),
+    onlyNote = currencies.length > 1 ? tx("In {0} only; other currencies are not added in.", mainCurrency) : "",
     colors = ["#f2a679", "#5d92d6", "#45b687", "#9a75da", "#e36e6e"];
   return (
     <div className="page">
@@ -5569,7 +5595,7 @@ function Reports({ db, user, setToast }) {
           <div className="panel-title">
             <div>
               <h2>{tx("Completed volume")}</h2>
-              <p>{tx("Monthly transaction value for 2026")}</p>
+              <p>{tx("Monthly transaction value for 2026")}{onlyNote && <> · {onlyNote}</>}</p>
             </div>
             <span className="badge completed">{tx("Live data")}</span>
           </div>
@@ -5592,7 +5618,7 @@ function Reports({ db, user, setToast }) {
           <div className="panel-title">
             <div>
               <h2>{tx("By category")}</h2>
-              <p>{tx("Share of transfer volume")}</p>
+              <p>{tx("Share of transfer volume")}{onlyNote && <> · {onlyNote}</>}</p>
             </div>
           </div>
           <ResponsiveContainer width="100%" height={220}>
@@ -5622,7 +5648,7 @@ function Reports({ db, user, setToast }) {
               <span key={x.name}>
                 <i style={{ background: colors[i % colors.length] }} />
                 {x.name}
-                <b>{money(x.value)}</b>
+                <b>{money(x.value, mainCurrency)}</b>
               </span>
             ))}
           </div>
@@ -5638,16 +5664,16 @@ function Reports({ db, user, setToast }) {
         {Object.entries(
           rows.reduce((a, r) => {
             const k = r.from + " → " + r.to;
-            a[k] = (a[k] || 0) + r.amount;
+            (a[k] = a[k] || []).push(r);
             return a;
           }, {}),
         )
-          .sort((a, b) => b[1] - a[1])
-          .map(([k, v], i) => (
+          .sort((a, b) => b[1].length - a[1].length)
+          .map(([k, list], i) => (
             <div key={k}>
               <span>{i + 1}</span>
               <b>{k}</b>
-              <em>{money(v)}</em>
+              <em>{moneyTotals(list)}</em>
             </div>
           ))}
       </section>

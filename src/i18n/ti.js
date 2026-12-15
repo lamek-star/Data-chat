@@ -969,4 +969,7 @@ export default {
   "redeemed": "ተጠቒሙሉ",
   "This device has no fingerprint, face or PIN unlock.": "እዚ መሳርሒ ናይ ኣሻራ ኣጻብዕ፡ ገጽ ወይ PIN መኽፈቲ የብሉን።",
   "This device has no fingerprint, face or PIN unlock set up.": "ኣብዚ መሳርሒ ናይ ኣሻራ ኣጻብዕ፡ ገጽ ወይ PIN መኽፈቲ ኣይተዳለወን።",
+  "In {0} only; other currencies are not added in.": "ብ{0} ጥራይ፤ ካልኦት ባጤራታት ኣይተደመሩን።",
+  "Sender": "ሰዳዲ",
+  "Note": "መዘኻኸሪ",
 };

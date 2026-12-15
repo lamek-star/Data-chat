@@ -254,7 +254,7 @@ export function SealOpenModal({ code, close, setToast }) {
   const d = state.result?.details || {};
   const view = {
     ...d,
-    amount: d.amount !== undefined ? `${d.amount} ${d.currency || ""}`.trim() : undefined,
+    amount: d.amount !== undefined ? `${d.currency || ""} ${Number.isFinite(+d.amount) ? (+d.amount).toLocaleString("en-US") : d.amount}`.trim() : undefined,
     route: d.from || d.to ? `${d.from || "?"} → ${d.to || "?"}` : undefined,
   };
   return (
@@ -267,7 +267,7 @@ export function SealOpenModal({ code, close, setToast }) {
           <dl>
             {FIELDS.filter(([key]) => view[key]).map(([key, label]) => (
               <div key={key}>
-                <dt>{label}</dt>
+                <dt>{tx(label)}</dt>
                 <dd>{String(view[key])}</dd>
               </div>
             ))}
