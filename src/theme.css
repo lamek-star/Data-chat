@@ -123,7 +123,7 @@ aside,
 }
 aside {
   background: rgba(24, 19, 16, 0.62);
-  border-right: 1px solid var(--line);
+  border-inline-end: 1px solid var(--line);
 }
 .chat-head {
   background: rgba(24, 19, 16, 0.62);
@@ -149,7 +149,7 @@ aside {
 }
 .contact-pane {
   background: rgba(12, 10, 9, 0.18);
-  border-right: 1px solid var(--line);
+  border-inline-end: 1px solid var(--line);
 }
 .contact-list > button:hover,
 .contact-list > button.selected {
@@ -332,9 +332,9 @@ aside nav button.active {
   gap: 12px;
 }
 .community-tree > article {
-  margin-left: calc(var(--depth, 0) * 14px);
+  margin-inline-start: calc(var(--depth, 0) * 14px);
   padding: 16px 18px;
-  border-left: 3px solid rgba(242, 166, 121, 0.45);
+  border-inline-start: 3px solid rgba(242, 166, 121, 0.45);
 }
 .community-path {
   color: var(--gold2);
@@ -422,8 +422,8 @@ aside nav button.active {
   }
   /* The menu floats as a glass pill, clear of the phone's own buttons. */
   .mobile-nav {
-    left: 12px;
-    right: 12px;
+    inset-inline-start: 12px;
+    inset-inline-end: 12px;
     bottom: calc(10px + var(--sab));
     height: 64px;
     padding: 0 4px;
@@ -483,7 +483,7 @@ aside nav button.active {
     min-width: 0;
   }
   .community-tree > article {
-    margin-left: calc(var(--depth, 0) * 8px);
+    margin-inline-start: calc(var(--depth, 0) * 8px);
     padding: 14px;
   }
   .community-actions > * {
@@ -681,7 +681,7 @@ header h2 {
   box-shadow: var(--glass-shadow);
 }
 .receipt-card.me {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .receipt-card.received {
   border-color: rgba(127, 200, 180, 0.5);
@@ -849,8 +849,8 @@ header h2 {
    edge instead of floating. */
 @media (max-width: 780px) {
   .mobile-nav {
-    left: 0;
-    right: 0;
+    inset-inline-start: 0;
+    inset-inline-end: 0;
     bottom: 0;
     height: calc(64px + var(--sab));
     padding: 0 6px var(--sab);
@@ -918,7 +918,7 @@ header h2 {
   background: rgba(255, 236, 220, 0.05);
   color: var(--ink);
   font: inherit;
-  text-align: left;
+  text-align: start;
 }
 .ui-select-trigger span {
   min-width: 0;
@@ -1011,7 +1011,7 @@ header h2 {
   background: none;
   color: var(--ink);
   font: inherit;
-  text-align: left;
+  text-align: start;
 }
 .ui-select-options button:hover {
   background: rgba(255, 236, 220, 0.07);
@@ -1041,8 +1041,8 @@ header h2 {
     background: rgba(0, 0, 0, 0.5);
   }
   .ui-select-list {
-    left: 0;
-    right: 0;
+    inset-inline-start: 0;
+    inset-inline-end: 0;
     width: auto;
     top: auto;
     bottom: 0;
@@ -1122,7 +1122,7 @@ header h2 {
   border: 0;
   background: none;
   color: var(--ink);
-  text-align: left;
+  text-align: start;
   padding: 0;
 }
 .group-title b,
@@ -1239,7 +1239,7 @@ header h2 {
 }
 .group-members-scrim .group-members {
   position: relative;
-  left: auto;
+  inset-inline-start: auto;
   top: auto;
   bottom: auto;
   width: min(420px, 92vw);
@@ -1278,7 +1278,7 @@ header h2 {
 }
 .receipt-inperson ol {
   margin: 0;
-  padding-left: 20px;
+  padding-inline-start: 20px;
   color: var(--ink-2);
   font-size: 13.5px;
   line-height: 1.5;
@@ -1851,7 +1851,7 @@ aside nav button {
   font-weight: 600;
 }
 .credit-table > div > span:not(:first-child) {
-  text-align: right;
+  text-align: end;
 }
 .credit-table small {
   display: block;
@@ -2241,7 +2241,7 @@ button svg {
 /* ---- Languages: Ge'ez letters (Amharic, Tigrinya) use Noto Sans Ethiopic;
    Latin text keeps Fira Sans. Inputs and buttons follow the page font. ---- */
 :root {
-  font-family: "Fira Sans", "Noto Sans Ethiopic", system-ui, sans-serif;
+  font-family: "Fira Sans", "Noto Sans Ethiopic", "Noto Sans Arabic", system-ui, sans-serif;
 }
 button,
 input,
@@ -2312,4 +2312,55 @@ textarea {
   margin: 0;
   width: 100%;
   height: 100%;
+}
+
+/* ---- Right-to-left (Arabic). Layout already uses start/end properties;
+   these are the pieces that move or point in a direction. ---- */
+[dir="rtl"] .mobile-pill {
+  transform: translateX(calc(var(--i, 0) * -100%));
+}
+[dir="rtl"] .lucide-arrow-right,
+[dir="rtl"] .lucide-arrow-left,
+[dir="rtl"] .lucide-chevron-right,
+[dir="rtl"] .lucide-chevron-left,
+[dir="rtl"] .lucide-log-in,
+[dir="rtl"] .lucide-log-out,
+[dir="rtl"] .lucide-send,
+[dir="rtl"] .lucide-send-horizontal {
+  transform: scaleX(-1);
+}
+/* Arabic letters sit lower and taller than Latin: a little more room. */
+:lang(ar) {
+  line-height: 1.7;
+}
+:lang(ar) h1,
+:lang(ar) h2,
+:lang(ar) h3 {
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+/* Codes, phone numbers, amounts and e-mail addresses stay left-to-right. */
+[dir="rtl"] input[type="email"],
+[dir="rtl"] input[type="tel"],
+[dir="rtl"] input[inputmode="numeric"],
+[dir="rtl"] .mono,
+[dir="rtl"] code {
+  direction: ltr;
+  unicode-bidi: plaintext;
+}
+[dir="rtl"] input[type="email"],
+[dir="rtl"] input[type="tel"] {
+  text-align: end;
+}
+/* Arabic tab names are longer: icons step aside on phones up to 380px. */
+@media (max-width: 380px) {
+  :lang(ar) .seg-tabs button svg {
+    display: none;
+  }
+}
+@media (max-width: 340px) {
+  :lang(ar) .seg-tabs button {
+    font-size: 13px;
+    gap: 4px;
+  }
 }

@@ -50,7 +50,7 @@ aside {
   inset: 0 auto 0 0;
   width: 238px;
   background: rgba(23, 19, 16, 0.95);
-  border-right: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
   padding: 24px 14px;
   display: flex;
   flex-direction: column;
@@ -93,7 +93,7 @@ nav button {
   align-items: center;
   gap: 13px;
   padding: 0 14px;
-  text-align: left;
+  text-align: start;
 }
 nav button:hover,
 nav button.active {
@@ -225,7 +225,7 @@ header p,
   grid-template-columns: minmax(340px, 420px) 1fr;
 }
 .contact-pane {
-  border-right: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
   padding: 26px 20px 10px;
   min-width: 0;
 }
@@ -328,7 +328,7 @@ header p,
   color: white;
   padding: 12px;
   border-radius: 12px;
-  text-align: left;
+  text-align: start;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -363,7 +363,7 @@ header p,
   white-space: nowrap;
 }
 .online {
-  margin-left: auto;
+  margin-inline-start: auto;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -387,7 +387,7 @@ header p,
   backdrop-filter: blur(12px);
 }
 .push {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .messages {
   padding: 28px clamp(20px, 4vw, 60px);
@@ -428,15 +428,15 @@ header p,
   align-self: flex-end;
   background: #df9061;
   color: #201b18;
-  border-bottom-right-radius: 4px;
+  border-end-end-radius: 4px;
 }
 .bubble.them {
   align-self: flex-start;
-  border-bottom-left-radius: 4px;
+  border-end-start-radius: 4px;
 }
 .bubble small {
   display: block;
-  text-align: right;
+  text-align: end;
   font-size: 10px;
   opacity: 0.65;
   margin-top: 5px;
@@ -619,10 +619,10 @@ header p,
   gap: 12px;
 }
 .community-tree article {
-  margin-left: calc(var(--depth) * 26px);
+  margin-inline-start: calc(var(--depth) * 26px);
   padding: 18px;
   border: 1px solid var(--border);
-  border-left: 3px solid #d98e63;
+  border-inline-start: 3px solid #d98e63;
   border-radius: 13px;
   background: linear-gradient(135deg, #261f1a, #1f1914);
 }
@@ -700,7 +700,7 @@ header p,
   align-content: start;
 }
 .admin-community-tree article {
-  margin-left: calc(var(--depth) * 20px);
+  margin-inline-start: calc(var(--depth) * 20px);
   display: grid;
   grid-template-columns: 38px 1fr;
   gap: 10px;
@@ -763,8 +763,8 @@ header p,
 .join-request-list span { flex: 1; }
 .join-request-list small { display: block; color: var(--muted); }
 .password-field { position: relative; display: block; }
-.password-field input { width: 100%; padding-right: 48px; }
-.password-field button { position: absolute; right: 4px; top: 4px; width: 40px; height: 40px; border: 0; color: var(--muted); background: transparent; }
+.password-field input { width: 100%; padding-inline-end: 48px; }
+.password-field button { position: absolute; inset-inline-end: 4px; top: 4px; width: 40px; height: 40px; border: 0; color: var(--muted); background: transparent; }
 .otp-field-group { display: grid; gap: 10px; }
 .resend-otp { width: 100%; min-height: 44px; }
 .logo img { width: 100%; height: 100%; object-fit: contain; }
@@ -775,7 +775,7 @@ header p,
 }
 .transaction-picker {
   position: absolute;
-  left: 24px;
+  inset-inline-start: 24px;
   bottom: calc(100% + 10px);
   width: min(430px, calc(100vw - 48px));
   max-height: 310px;
@@ -807,7 +807,7 @@ header p,
   border-radius: 8px;
   background: transparent;
   color: white;
-  text-align: left;
+  text-align: start;
 }
 .transaction-picker > button:hover,
 .transaction-picker > button:focus-visible {
@@ -955,7 +955,7 @@ table {
 }
 th {
   height: 47px;
-  text-align: left;
+  text-align: start;
   color: #9c958f;
   font-size: 11px;
   text-transform: uppercase;
@@ -1035,7 +1035,7 @@ td small {
   background:
     radial-gradient(circle at 50% 25%, #4c443e66, transparent 42%), #1c1713;
   text-align: center;
-  border-right: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
 }
 .claim-card h3,
 .verify-card h3 {
@@ -1088,7 +1088,7 @@ td small {
   gap: 8px;
   margin-top: 16px;
   color: #e7b873 !important;
-  text-align: left;
+  text-align: start;
 }
 .row-actions {
   display: flex;
@@ -1112,10 +1112,10 @@ td small {
 }
 .group svg {
   vertical-align: middle;
-  margin-right: 8px;
+  margin-inline-end: 8px;
 }
 .group span {
-  margin-left: 9px;
+  margin-inline-start: 9px;
   color: var(--muted);
   font-weight: 400;
 }
@@ -1205,7 +1205,7 @@ textarea {
 }
 .input-action svg {
   position: absolute;
-  right: 12px;
+  inset-inline-end: 12px;
   top: 13px;
   color: var(--gold);
 }
@@ -1288,7 +1288,7 @@ textarea {
   border-radius: 50%;
 }
 .legend b {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: white;
 }
 .corridors {
@@ -1311,7 +1311,7 @@ textarea {
   color: var(--muted);
 }
 .corridors em {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-family: "Fira Code";
   font-style: normal;
 }
@@ -1336,7 +1336,7 @@ textarea {
   color: var(--muted);
 }
 .pro {
-  margin-left: auto;
+  margin-inline-start: auto;
   display: flex;
   gap: 7px;
   align-items: center;
@@ -1393,7 +1393,7 @@ textarea {
   position: absolute;
   width: 19px;
   height: 19px;
-  left: 3px;
+  inset-inline-start: 3px;
   top: 3px;
   background: #bcb7b3;
   border-radius: 50%;
@@ -1403,7 +1403,7 @@ textarea {
   background: #8f4b24;
 }
 .switch input:checked + span:after {
-  left: 23px;
+  inset-inline-start: 23px;
   background: #fedfcd;
 }
 .pro-card {
@@ -1480,7 +1480,7 @@ dd {
 }
 .toast {
   position: fixed;
-  right: 24px;
+  inset-inline-end: 24px;
   bottom: 24px;
   z-index: 90;
   background: #2e2721;
@@ -1684,7 +1684,7 @@ dd {
   display: grid;
   place-items: center;
   padding: 30px;
-  border-left: 1px solid var(--border);
+  border-inline-start: 1px solid var(--border);
   background:
     radial-gradient(circle at 100% 0, #49413b28, transparent 35%), #1b1612;
 }
@@ -1729,7 +1729,7 @@ dd {
 }
 .onboarding .skip {
   position: absolute;
-  right: 17px;
+  inset-inline-end: 17px;
   top: 15px;
   z-index: 2;
   border: 0;
@@ -1869,7 +1869,7 @@ dd {
 .orbit-center {
   width: 84px;
   height: 84px;
-  left: 88px;
+  inset-inline-start: 88px;
   top: 88px;
   color: #1e1c1a;
   background: var(--gold);
@@ -1881,19 +1881,19 @@ dd {
   border: 3px solid #2d2620;
 }
 .orbit-1 {
-  left: 8px;
+  inset-inline-start: 8px;
   top: 31px;
 }
 .orbit-2 {
-  right: 0;
+  inset-inline-end: 0;
   top: 48px;
 }
 .orbit-3 {
-  left: 24px;
+  inset-inline-start: 24px;
   bottom: 7px;
 }
 .orbit-4 {
-  right: 22px;
+  inset-inline-end: 22px;
   bottom: 3px;
 }
 .portal-toolbar {
@@ -1925,7 +1925,7 @@ dd {
 }
 .online-label {
   position: absolute;
-  right: 12px;
+  inset-inline-end: 12px;
   top: 12px;
   display: flex;
   gap: 6px;
@@ -2187,7 +2187,7 @@ dd {
   gap: 10px;
 }
 .rate-error button {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: white;
   background: transparent;
   border: 0;
@@ -2231,7 +2231,7 @@ dd {
   font-size: 11px;
 }
 .user-posted {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: #cfb09e;
   background: #322219;
   padding: 4px 6px;
@@ -2639,7 +2639,7 @@ dd {
   }
   .welcome-access {
     padding: 10px 14px 25px;
-    border-left: 0;
+    border-inline-start: 0;
   }
   .onboarding {
     grid-template-columns: 1fr;
@@ -2696,8 +2696,8 @@ dd {
     position: fixed;
     z-index: 20;
     bottom: 0;
-    left: 0;
-    right: 0;
+    inset-inline-start: 0;
+    inset-inline-end: 0;
     height: calc(66px + env(safe-area-inset-bottom));
     padding-bottom: env(safe-area-inset-bottom);
     background: #1a1512f5;
@@ -2779,8 +2779,8 @@ dd {
     max-width: 86%;
   }
   .composer {
-    padding-left: 10px;
-    padding-right: 10px;
+    padding-inline-start: 10px;
+    padding-inline-end: 10px;
   }
   .contact-pane header h1 {
     font-size: 25px;
@@ -2793,7 +2793,7 @@ dd {
     grid-template-columns: 1fr;
   }
   .claim-card {
-    border-right: 0;
+    border-inline-end: 0;
     border-bottom: 1px solid var(--border);
   }
   .charts {
@@ -2833,8 +2833,8 @@ dd {
     flex: 1;
   }
   .toast {
-    left: 14px;
-    right: 14px;
+    inset-inline-start: 14px;
+    inset-inline-end: 14px;
     bottom: 82px;
   }
   .actions .primary,
@@ -2871,7 +2871,7 @@ dd {
     max-height: 94vh;
   }
   .profile .pro {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
   .profile {
     flex-wrap: wrap;
@@ -2923,7 +2923,7 @@ dd {
   display: grid;
   gap: 7px;
   width: 100%;
-  text-align: left;
+  text-align: start;
 }
 .share-text textarea {
   min-height: 190px;
@@ -2979,7 +2979,7 @@ dd {
 }
 .photo-button {
   position: absolute;
-  right: -7px;
+  inset-inline-end: -7px;
   bottom: -7px;
   width: 32px;
   height: 32px;
@@ -3068,7 +3068,7 @@ dd {
   gap: 3px;
 }
 .asset-quote strong {
-  text-align: right;
+  text-align: end;
 }
 .asset-quote small,
 .asset-market footer {
@@ -3194,7 +3194,7 @@ dd {
     flex-direction: column;
   }
   .community-tree article {
-    margin-left: calc(var(--depth) * 10px);
+    margin-inline-start: calc(var(--depth) * 10px);
   }
   .community-actions {
     justify-content: stretch;
@@ -3270,7 +3270,7 @@ dd {
 .seal-opened dl { display: grid; gap: 8px; margin: 0; }
 .seal-opened dl div { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
 .seal-opened dt { color: var(--muted); }
-.seal-opened dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.seal-opened dd { margin: 0; font-weight: 600; text-align: end; overflow-wrap: anywhere; }
 .seal-claim { display: grid; gap: 8px; padding: 14px; border-radius: 12px; background: var(--card2); border: 1px solid var(--border); }
 .seal-claim small { color: var(--muted); }
 .seal-claim code { font-family: "Fira Code", monospace; font-size: 15px; color: var(--gold2); overflow-wrap: anywhere; }
@@ -3339,7 +3339,7 @@ input::placeholder, textarea::placeholder { color: #7b736d; }
 .report-filter button.active { background: var(--card); color: var(--gold2); }
 .admin-empty { color: var(--muted); padding: 12px 0; margin: 0; }
 .report-list { display: grid; gap: 12px; }
-.report-card { border: 1px solid var(--border); border-left: 3px solid var(--gold); border-radius: 12px; padding: 14px 16px; background: var(--card2); display: grid; gap: 8px; }
+.report-card { border: 1px solid var(--border); border-inline-start: 3px solid var(--gold); border-radius: 12px; padding: 14px 16px; background: var(--card2); display: grid; gap: 8px; }
 .report-card.status-actioned { border-left-color: var(--green); }
 .report-card.status-dismissed { border-left-color: var(--border); opacity: 0.85; }
 .report-card header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
@@ -3347,7 +3347,7 @@ input::placeholder, textarea::placeholder { color: #7b736d; }
 .report-card dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin: 0; }
 .report-card dt { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .report-card dl > div { display: block; padding: 0; border: 0; }
-.report-card dd { margin: 2px 0 0; overflow-wrap: anywhere; text-align: left; }
+.report-card dd { margin: 2px 0 0; overflow-wrap: anywhere; text-align: start; }
 .report-card dd span { color: var(--muted); font-size: 13px; }
 .report-card dd em { color: var(--red); font-style: normal; }
 .report-details { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -3395,7 +3395,7 @@ nav button,
   text-align: center;
 }
 nav button .nav-badge {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .mobile-nav .nav-badge,
 .bell-button .nav-badge {
@@ -3405,7 +3405,7 @@ nav button .nav-badge {
 }
 .bell-button .nav-badge {
   top: -2px;
-  right: -4px;
+  inset-inline-end: -4px;
 }
 .contact-list .contact-text {
   min-width: 0;
@@ -3425,7 +3425,7 @@ nav button .nav-badge {
   flex-direction: column;
   align-items: flex-end;
   gap: 5px;
-  margin-left: auto;
+  margin-inline-start: auto;
   flex: none;
 }
 .contact-meta small {
@@ -3474,7 +3474,7 @@ nav button .nav-badge {
   border-radius: 14px;
   background: #2d2620;
   color: white;
-  text-align: left;
+  text-align: start;
   box-shadow: 0 16px 40px #00000088;
   animation: banner-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -3526,7 +3526,7 @@ nav button .nav-badge {
   border-radius: 12px;
   background: #261f1a;
   color: white;
-  text-align: left;
+  text-align: start;
 }
 .alerts-list button > svg {
   color: var(--gold2);
@@ -3561,7 +3561,7 @@ nav button .nav-badge {
   color: #e4e1de;
 }
 .alerts-notices small {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--muted);
 }
 .alerts-settings {
@@ -3822,8 +3822,8 @@ aside nav button:hover:not(.active) {
 .nav-pill {
   position: absolute;
   z-index: 0;
-  left: 0;
-  right: 0;
+  inset-inline-start: 0;
+  inset-inline-end: 0;
   top: 0;
   height: 48px;
   border-radius: 12px;
@@ -3853,7 +3853,7 @@ aside nav button:hover:not(.active) {
     position: absolute;
     z-index: 0;
     top: 7px;
-    left: 0;
+    inset-inline-start: 0;
     height: 52px;
     width: calc(100% / var(--n, 5));
     transform: translateX(calc(var(--i, 0) * 100%));
@@ -3913,7 +3913,7 @@ aside nav button:hover:not(.active) {
 .offer-admin-note {
   margin-top: 6px;
   padding: 8px 10px;
-  border-left: 2px solid #f08c7a;
+  border-inline-start: 2px solid #f08c7a;
   border-radius: 0 8px 8px 0;
   background: rgba(240, 140, 122, 0.08);
   color: #ffc2b7;

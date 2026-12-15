@@ -8,6 +8,10 @@ import "./theme.css";
 import "@fontsource/noto-sans-ethiopic/ethiopic-400.css";
 import "@fontsource/noto-sans-ethiopic/ethiopic-600.css";
 import "@fontsource/noto-sans-ethiopic/ethiopic-700.css";
+// Arabic script. Loaded only when Arabic letters are on screen.
+import "@fontsource/noto-sans-arabic/arabic-400.css";
+import "@fontsource/noto-sans-arabic/arabic-600.css";
+import "@fontsource/noto-sans-arabic/arabic-700.css";
 import { applyDocumentLanguage } from "./i18n/index.js";
 applyDocumentLanguage();
 createRoot(document.getElementById("root")).render(

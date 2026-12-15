@@ -11,13 +11,16 @@
 // built when the app starts, switches together.
 
 import am from "./am.js";
+import ti from "./ti.js";
+import ar from "./ar.js";
 
 export const LANGUAGES = [
   { code: "en", name: "English", english: "English" },
   { code: "am", name: "አማርኛ", english: "Amharic", draft: true },
-  // Tigrinya and Arabic are added here when their files are ready.
+  { code: "ti", name: "ትግርኛ", english: "Tigrinya", draft: true },
+  { code: "ar", name: "العربية", english: "Arabic", draft: true },
 ];
-const DICTIONARIES = { am };
+const DICTIONARIES = { am, ti, ar };
 const KEY = "datachat.lang";
 const RTL = new Set(["ar"]);
 
