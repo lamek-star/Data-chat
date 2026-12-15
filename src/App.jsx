@@ -1468,27 +1468,31 @@ function Auth({ db, save, login }) {
           ) : (
             <div className="auth-links">
               {cloudConfigured && mode === "login" && !otpStep && (
-                <>
+                <div className="auth-links-row">
                   <button type="button" className="link" onClick={() => (setMode("forgot"), setErr(""))}>
                     Forgot password?
                   </button>
+                  <span aria-hidden="true">·</span>
                   <button type="button" className="link" onClick={() => (setMode("code"), setErr(""))}>
-                    Sign in with an email code instead
+                    Use an email code
                   </button>
-                </>
+                </div>
               )}
-              <button
-                type="button"
-                className="link"
-                onClick={() => {
-                  setMode(mode === "login" ? "register" : "login");
-                  setOtpStep(null);
-                  setResendIn(0);
-                  setErr("");
-                }}
-              >
-                {mode === "login" ? "First time here? Create an account" : "Back to sign in"}
-              </button>
+              <p className="auth-switch">
+                {mode === "login" ? "New to DataChat?" : "Already have an account?"}{" "}
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => {
+                    setMode(mode === "login" ? "register" : "login");
+                    setOtpStep(null);
+                    setResendIn(0);
+                    setErr("");
+                  }}
+                >
+                  {mode === "login" ? "Create an account" : "Sign in"}
+                </button>
+              </p>
             </div>
           )}
           {mode === "register" && db.adminConfig?.paymentUrl && false && (

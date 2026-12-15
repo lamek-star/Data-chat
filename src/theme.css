@@ -2076,3 +2076,164 @@ aside nav button {
 .lock-after label > span svg {
   grid-row: auto;
 }
+
+/* ---- Text links: small, their own colour, underlined on hover/focus,
+   so they read as links and never compete with the main button. ---- */
+:root {
+  --link: #8fd3c1;
+  --link-hover: #b4e6d8;
+}
+.link {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 4px;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+  text-underline-offset: 3px;
+  box-shadow: none;
+  cursor: pointer;
+}
+.link:hover,
+.link:focus-visible {
+  color: var(--link-hover);
+  text-decoration: underline;
+  background: none;
+  transform: none;
+}
+.link:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.link:disabled {
+  opacity: 0.5;
+  text-decoration: none;
+}
+.link.danger-link {
+  color: var(--red) !important;
+}
+.auth-links {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin-top: 14px;
+}
+.auth-links-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  column-gap: 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.auth-switch {
+  margin: 8px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  width: 100%;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+.auth-switch .link {
+  min-height: 0;
+  padding: 2px 2px;
+  vertical-align: baseline;
+}
+.app-lock-actions .link,
+.invite-card + .link {
+  justify-self: center;
+}
+
+/* ---- One text-size scale. Detail text is always smaller than the heading
+   it belongs to: page title > section title > item title > description >
+   small print. ---- */
+:root {
+  --fs-title: clamp(26px, 3.4vw, 34px); /* page title */
+  --fs-h2: clamp(19px, 2.2vw, 22px); /* section title */
+  --fs-h3: 17px; /* card / item title */
+  --fs-body: 15px; /* normal text */
+  --fs-detail: 14px; /* descriptions under a title */
+  --fs-small: 12.5px; /* small print, hints, times */
+}
+.page > header h1,
+.contact-pane header h1 {
+  font-size: var(--fs-title);
+}
+.page > header p,
+.contact-pane header p {
+  font-size: var(--fs-detail);
+  line-height: 1.5;
+}
+.panel h2,
+.modal h2,
+.sheet h2 {
+  font-size: var(--fs-h2);
+}
+.panel h3,
+.panel-title h3,
+.community-main h3,
+.credit-group h3 {
+  font-size: var(--fs-h3);
+}
+.panel-title p,
+.panel > p,
+.community-main p,
+.muted,
+.billing-note,
+.modal .form > p,
+.credit-empty {
+  font-size: var(--fs-detail);
+  line-height: 1.5;
+}
+small,
+.check-row small,
+.privacy-choice small,
+.community-meta,
+.auth-legal {
+  font-size: var(--fs-small);
+}
+.check-row b,
+.privacy-choice b {
+  font-size: var(--fs-body);
+}
+/* Inside a limit card or a list row, the note under a name is detail text. */
+.credit-group .muted,
+.credit-group p,
+.join-request-list small {
+  font-size: var(--fs-detail);
+}
+@media (max-width: 780px) {
+  :root {
+    --fs-title: clamp(24px, 7vw, 30px);
+    --fs-h2: 19px;
+    --fs-h3: 16.5px;
+    --fs-body: 15px;
+    --fs-detail: 13.5px;
+    --fs-small: 12px;
+  }
+}
+/* Intro and panel descriptions are detail text too. */
+.community-title p,
+.panel p:not(.eyebrow),
+.credit-explainer,
+.credit-explainer p {
+  font-size: var(--fs-detail);
+  line-height: 1.5;
+}
+/* Icons keep their size next to a count bubble. */
+.seg-tabs button svg,
+button svg {
+  flex: none;
+}
