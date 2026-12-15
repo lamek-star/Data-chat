@@ -55,6 +55,7 @@ import {
 } from "./cloud/cloudClient";
 import { AccountPanel } from "./AccountPanel";
 import * as I from "lucide-react";
+import { LOCK_AFTER, lockAvailable, lockSettings, saveLockSettings, verifyOwner } from "./appLock";
 import {
   LockedShareSection,
   OPEN_SEAL_EVENT,
@@ -967,9 +968,27 @@ function App() {
   }, []);
   if (!user) return <Auth db={db} save={save} login={login} />;
   const activeUser = db.users.find((x) => x.id === user.id) || user;
+  const logout = () => {
+    if (cloudConfigured) {
+      // Stop this device's push first: it needs the session.
+      dropPushSubscription().finally(() => cloudSignOut().catch(() => {}));
+      // A shared phone keeps nothing private after sign-out.
+      clearSnapshot(activeUser.id);
+      try {
+        localStorage.removeItem(`dc-outbox-${activeUser.id}`);
+      } catch {
+        /* nothing stored */
+      }
+      setOfflineFor(null);
+      setCloudReadyFor(null);
+    }
+    localStorage.removeItem("dc-user");
+    setUser(null);
+  };
   const props = { db, save, user: activeUser, setToast, messaging, unreadCounts };
   return (
     <div className="app">
+      <AppLockGate logout={logout} />
       {(offlineView || (cloudConfigured && !online)) && (
         <div className="offline-bar" role="status">
           <Icon name="WifiOff" size={15} />
@@ -1013,23 +1032,7 @@ function App() {
               if (!cloudConfigured)
                 localStorage.setItem("dc-user", JSON.stringify(next));
             }}
-            logout={() => {
-              if (cloudConfigured) {
-                // Stop this device's push first: it needs the session.
-                dropPushSubscription().finally(() => cloudSignOut().catch(() => {}));
-                // A shared phone keeps nothing private after sign-out.
-                clearSnapshot(activeUser.id);
-                try {
-                  localStorage.removeItem(`dc-outbox-${activeUser.id}`);
-                } catch {
-                  /* nothing stored */
-                }
-                setOfflineFor(null);
-                setCloudReadyFor(null);
-              }
-              localStorage.removeItem("dc-user");
-              setUser(null);
-            }}
+            logout={logout}
           />
         )}
         </div>
@@ -6381,6 +6384,7 @@ function Settings({ db, save, user, logout, setToast, onPlanChanged }) {
         </section>
         {cloudConfigured && <PasswordPanel user={user} setToast={setToast} />}
         {cloudConfigured && <PasskeyPanel setToast={setToast} />}
+        <AppLockPanel setToast={setToast} />
         {cloudConfigured && <AccountPanel user={user} setToast={setToast} />}
         {user.role !== "admin" && (
           <BackupPanel db={db} save={save} user={user} setToast={setToast} />
@@ -6609,3 +6613,159 @@ function Empty({ icon, title, text }) {
   );
 }
 export default App;
+
+/**
+ * App lock (like WhatsApp's): covers everything until the phone's fingerprint
+ * or face is checked. Locks when the app opens, and when it comes back after
+ * the chosen time away. See src/appLock.js.
+ */
+function AppLockGate({ logout }) {
+  const [settings, setSettings] = useState(lockSettings);
+  const [locked, setLocked] = useState(() => lockSettings().on);
+  const [error, setError] = useState("");
+  const [checking, setChecking] = useState(false);
+  const away = useRef(0); // when the app was hidden
+  const busy = useRef(false); // our own prompt hides the app too: ignore that
+  useEffect(() => {
+    const changed = () => setSettings(lockSettings());
+    window.addEventListener("datachat:app-lock-changed", changed);
+    return () => window.removeEventListener("datachat:app-lock-changed", changed);
+  }, []);
+  useEffect(() => {
+    if (!settings.on) return setLocked(false);
+    const onVisibility = () => {
+      if (busy.current) return;
+      if (document.visibilityState === "hidden") {
+        away.current = Date.now();
+        // "Immediately": cover the screen now, so the recent-apps preview shows the lock.
+        if (settings.after === 0) setLocked(true);
+      } else if (away.current && Date.now() - away.current >= settings.after) {
+        setLocked(true);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [settings]);
+  const unlock = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setChecking(true);
+    setError("");
+    try {
+      await verifyOwner();
+      away.current = 0;
+      setLocked(false);
+    } catch (e) {
+      const message = String(e?.message || e || "");
+      setError(/cancel|abort|not ?allowed/i.test(message) ? "" : message || "That didn't match. Try again.");
+    } finally {
+      setChecking(false);
+      // The prompt's own hide/show settles a moment after it closes.
+      setTimeout(() => (busy.current = false), 800);
+    }
+  };
+  // Ask straight away when the lock appears and the app is on screen.
+  useEffect(() => {
+    if (locked && document.visibilityState === "visible") unlock();
+    const onShow = () => locked && document.visibilityState === "visible" && !busy.current && unlock();
+    document.addEventListener("visibilitychange", onShow);
+    return () => document.removeEventListener("visibilitychange", onShow);
+  }, [locked]);
+  if (!locked || !settings.on) return null;
+  return createPortal(
+    <div className="app-lock" role="dialog" aria-modal="true" aria-label="DataChat is locked">
+      <div className="app-lock-body">
+        <img src="/assets/datachat-logo.png" alt="" className="app-lock-logo" />
+        <h2>DataChat is locked</h2>
+        <p>Use your fingerprint or face to open DataChat.</p>
+        {error && <div className="error">{error}</div>}
+      </div>
+      <div className="app-lock-actions">
+        <button className="primary" onClick={unlock} disabled={checking}>
+          <Icon name="Fingerprint" />
+          {checking ? "Waiting for your fingerprint…" : "Unlock"}
+        </button>
+        <button
+          className="link"
+          onClick={() => {
+            if (!confirm("Sign out of DataChat on this phone? You'll need your password to sign in again.")) return;
+            saveLockSettings({ ...lockSettings(), on: false });
+            logout();
+          }}
+        >
+          Can't unlock? Sign out
+        </button>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/** Settings: turn the app lock on or off, and choose when it locks. */
+function AppLockPanel({ setToast }) {
+  const [settings, setSettings] = useState(lockSettings);
+  const [support, setSupport] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    lockAvailable().then(setSupport);
+  }, []);
+  const update = (next) => {
+    saveLockSettings(next);
+    setSettings(next);
+  };
+  const toggle = async () => {
+    if (settings.on) {
+      update({ ...settings, on: false });
+      return setToast("App lock is off");
+    }
+    // Prove the fingerprint works before relying on it.
+    setBusy(true);
+    try {
+      await verifyOwner();
+      update({ ...settings, on: true });
+      setToast("App lock is on");
+    } catch (e) {
+      const message = String(e?.message || e || "");
+      setToast(/cancel|abort|not ?allowed/i.test(message) ? "App lock was not turned on" : message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="panel app-lock-panel">
+      <div className="panel-title">
+        <div>
+          <h3>
+            <Icon name="LockKeyhole" size={18} /> App lock
+          </h3>
+          <p>When it's on, your fingerprint or face is needed to open DataChat on this phone. Notifications still arrive while it is locked.</p>
+        </div>
+      </div>
+      <label className="check-row">
+        <input type="checkbox" checked={settings.on} disabled={busy || (support && !support.available)} onChange={toggle} />
+        <span>
+          <b>Unlock with fingerprint or face</b>
+          <small>{busy ? "Waiting for your fingerprint…" : settings.on ? "On for this phone" : "Off"}</small>
+        </span>
+      </label>
+      {support && !support.available && <p className="billing-note">{support.reason}</p>}
+      {support?.web && !settings.on && (
+        <p className="muted">In a browser, set up fingerprint sign-in above first; the lock uses it.</p>
+      )}
+      {settings.on && (
+        <fieldset className="privacy-choice lock-after">
+          <legend>Lock automatically</legend>
+          {LOCK_AFTER.map((option) => (
+            <label key={option.ms}>
+              <input type="radio" name="lockAfter" checked={settings.after === option.ms} onChange={() => update({ ...settings, after: option.ms })} />
+              <span>
+                <Icon name={option.ms === 0 ? "Zap" : "Timer"} />
+                <b>{option.label}</b>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+    </section>
+  );
+}

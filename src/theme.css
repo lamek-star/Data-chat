@@ -592,11 +592,18 @@ label,
   .page > header .actions > :only-child {
     grid-column: 1 / -1;
   }
+  /* Labels wrap onto a second line on narrow phones instead of being cut off. */
   .page > header .actions > * {
     min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.2;
+    min-height: 46px;
+    padding-inline: 10px;
+    justify-content: center;
+  }
+  .page > header .actions > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
   .stats {
     display: grid;
@@ -1969,4 +1976,103 @@ aside nav button {
   width: 100%;
   justify-content: center;
   margin-top: 8px;
+}
+
+/* ---- Sign-in screen on phones: clear the status bar and the navigation
+   bar, a shorter picture so the form fits, text that wraps cleanly. ---- */
+@media (max-width: 780px) {
+  .welcome-story {
+    min-height: clamp(250px, 40vh, 380px);
+    padding: calc(var(--sat) + 14px) 20px 18px;
+  }
+  .welcome-copy h1 {
+    font-size: clamp(28px, 8.6vw, 38px);
+    line-height: 1.06;
+    letter-spacing: -1px;
+    margin: 10px 0 8px;
+  }
+  .welcome-copy > p:not(.eyebrow) {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .story-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+  .story-dots {
+    margin-top: 14px;
+  }
+  .welcome-access {
+    padding: 8px 16px calc(var(--sab) + 24px);
+  }
+  .fingerprint-signin {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
+    min-height: 48px;
+  }
+}
+/* Short phones: keep the title, drop the sentence under it. */
+@media (max-width: 780px) and (max-height: 760px) {
+  .welcome-story {
+    min-height: clamp(200px, 32vh, 300px);
+  }
+  .welcome-copy > p:not(.eyebrow),
+  .story-icon {
+    display: none;
+  }
+}
+
+/* ---- App lock screen ---- */
+.app-lock {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(var(--sat) + 22vh) 24px calc(var(--sab) + 32px);
+  background: radial-gradient(circle at 50% 20%, #3a2a20 0, transparent 55%), var(--bg);
+  text-align: center;
+  animation: none;
+}
+.app-lock-body {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+.app-lock-logo {
+  width: 76px;
+  height: 76px;
+  border-radius: 22px;
+  margin-bottom: 8px;
+}
+.app-lock h2 {
+  margin: 0;
+  font-size: clamp(22px, 6.4vw, 28px);
+}
+.app-lock p {
+  margin: 0;
+  color: var(--ink-2);
+  max-width: 300px;
+}
+.app-lock-actions {
+  display: grid;
+  gap: 10px;
+  width: min(100%, 380px);
+  margin: 0 auto;
+}
+.app-lock-actions .primary {
+  min-height: 52px;
+  justify-content: center;
+}
+.lock-after {
+  margin-top: 10px;
+}
+.lock-after label > span {
+  grid-template-columns: 22px 1fr;
+}
+.lock-after label > span svg {
+  grid-row: auto;
 }
