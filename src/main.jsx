@@ -2,6 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { MotionConfig } from "framer-motion";
 import App from "./App.jsx";
+import { UpdatePrompt } from "./UpdatePrompt.jsx";
 import "./styles.css";
 import "./theme.css";
 // Ge'ez script (Amharic, Tigrinya). Loaded only when such letters are on screen.
@@ -21,8 +22,10 @@ createRoot(document.getElementById("root")).render(
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
     >
       <App />
+      <UpdatePrompt />
     </MotionConfig>
   </React.StrictMode>,
 );
 if ("serviceWorker" in navigator && import.meta.env.PROD)
-  navigator.serviceWorker.register("/sw.js");
+  // updateViaCache "none": always fetch sw.js fresh when checking for updates.
+  navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" });

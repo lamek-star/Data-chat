@@ -972,4 +972,10 @@ export default {
   "In {0} only; other currencies are not added in.": "ብ{0} ጥራይ፤ ካልኦት ባጤራታት ኣይተደመሩን።",
   "Sender": "ሰዳዲ",
   "Note": "መዘኻኸሪ",
+  // App update prompt
+  "A new version of DataChat is ready": "ሓድሽ ስሪት DataChat ድሉው እዩ",
+  "Update to get the latest fixes.": "ናይ መወዳእታ ምዕራያት ንምርካብ ኣሐድሱ።",
+  "Later": "ደሓር",
+  "Update now": "ሕጂ ኣሐድስ",
+  "Updating…": "ይሕደስ ኣሎ…",
 };

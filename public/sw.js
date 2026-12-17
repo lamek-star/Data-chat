@@ -32,6 +32,7 @@ const cacheable = (request, url) =>
   request.method === "GET" &&
   url.origin === self.location.origin &&
   !url.pathname.startsWith("/api/") &&
+  url.pathname !== "/version.json" && // the update check must see the live file
   !url.pathname.startsWith("/.well-known/") &&
   !url.pathname.startsWith("/admin");
 

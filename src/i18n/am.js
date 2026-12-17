@@ -972,4 +972,10 @@ export default {
   "In {0} only; other currencies are not added in.": "በ{0} ብቻ፤ ሌሎች ገንዘቦች አልተደመሩም።",
   "Sender": "ላኪ",
   "Note": "ማስታወሻ",
+  // App update prompt
+  "A new version of DataChat is ready": "አዲስ የDataChat ስሪት ዝግጁ ነው",
+  "Update to get the latest fixes.": "የቅርብ ጊዜ ማስተካከያዎችን ለማግኘት ያዘምኑ።",
+  "Later": "በኋላ",
+  "Update now": "አሁን ያዘምኑ",
+  "Updating…": "በማዘመን ላይ…",
 };

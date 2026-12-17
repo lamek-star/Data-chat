@@ -973,4 +973,10 @@ export default {
   "In {0} only; other currencies are not added in.": "بعملة {0} فقط؛ لا تُجمع العملات الأخرى.",
   "Sender": "المرسل",
   "Note": "ملاحظة",
+  // App update prompt
+  "A new version of DataChat is ready": "إصدار جديد من DataChat جاهز",
+  "Update to get the latest fixes.": "حدّث للحصول على أحدث الإصلاحات.",
+  "Later": "لاحقًا",
+  "Update now": "حدّث الآن",
+  "Updating…": "جارٍ التحديث…",
 };
