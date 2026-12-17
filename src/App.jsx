@@ -6486,16 +6486,17 @@ function LanguagePanel() {
 function LanguagePicker() {
   return (
     <div className="language-picker">
-      <label>
-        <span className="sr-only">{tx("Language")}</span>
-        <select value={currentLanguage} onChange={(e) => setLanguage(e.target.value)} aria-label={tx("Language")}>
+      <span className="language-pill">
+        <Icon name="Languages" size={16} />
+        {/* The app's own drop-down, not the browser's grey system picker. */}
+        <Select value={currentLanguage} onChange={(e) => setLanguage(e.target.value)} aria-label={tx("Language")}>
           {LANGUAGES.map((l) => (
             <option key={l.code} value={l.code} lang={l.code}>
               {l.name}
             </option>
           ))}
-        </select>
-      </label>
+        </Select>
+      </span>
     </div>
   );
 }

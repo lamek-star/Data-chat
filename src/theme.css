@@ -2265,12 +2265,30 @@ textarea {
   justify-content: center;
   margin-top: 12px;
 }
-.language-picker select {
+/* A small pill like the Rates page's currency menus, with a language icon. */
+.language-pill {
+  position: relative;
+  display: inline-flex;
+}
+.language-pill > svg {
+  position: absolute;
+  inset-inline-start: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--gold);
+  pointer-events: none;
+  z-index: 1;
+}
+.language-pill .ui-select {
   width: auto;
-  min-height: 36px;
-  padding: 4px 30px 4px 12px;
+  min-width: 150px;
+}
+.language-pill .ui-select-trigger {
+  min-height: 38px;
+  padding: 6px 14px;
+  padding-inline-start: 38px;
+  border-radius: 999px;
   font-size: 14px;
-  background-color: transparent;
 }
 /* Text for screen readers only. */
 .sr-only {
