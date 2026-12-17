@@ -3,7 +3,7 @@
 User app: `http://localhost:5173/`  
 Administrator portal: `http://localhost:5173/admin.html`
 
-Rates and financial reports require a Pro account. See `CLOUD_STORAGE_SETUP.md` to connect this project and future apps to one private cloud backend.
+Rates and financial reports require a Pro account. See `docs/CLOUDFLARE_SETUP.md` to set up the Cloudflare Worker and D1 database it runs on.
 
 Secure financial messaging, international-transfer records, approval workflows and receiver-bound cash handoffs.
 

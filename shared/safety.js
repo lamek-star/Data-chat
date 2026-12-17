@@ -22,8 +22,6 @@ const parse = (text, fallback) => {
   }
 };
 
-export const REPORT_REASONS = REASONS;
-
 // The last few messages between the two members, text only.
 async function evidenceFor(env, a, b) {
   const { results } = await env.DB.prepare(

@@ -18,15 +18,7 @@ async function fetchJson(url, { signal, timeout = API_TIMEOUT_MS } = {}) {
   }
 }
 
-export const PUBLIC_API_SOURCES = {
-  fx: { name: "Frankfurter", url: "https://frankfurter.dev/", auth: "none" },
-  crypto: {
-    name: "CoinGecko",
-    url: "https://docs.coingecko.com/docs/keyless-public-api",
-    auth: "none",
-  },
-  metals: { name: "Gold API", url: "https://gold-api.com/docs", auth: "none" },
-};
+// Keyless public sources: Frankfurter (fx), CoinGecko (crypto), Gold API (metals).
 
 export async function getFxRates(base, quotes, options) {
   const list = [...new Set(quotes.filter((x) => x !== base))];

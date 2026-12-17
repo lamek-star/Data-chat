@@ -61,9 +61,8 @@ main,
 .panel,
 .community-tree > article,
 .community-main > div,
-.member-info,
 .chat,
-.messages {
+.messages  {
   min-width: 0;
 }
 .page {
@@ -102,9 +101,8 @@ h3 {
 .community-tree > article,
 .member-card,
 .offer-card,
-.rate-hero,
 .premium-gate,
-.empty-offers {
+.empty-offers  {
   background: var(--glass);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -1543,17 +1541,6 @@ aside nav button {
   border-radius: 6px;
   background: linear-gradient(90deg, var(--gold2), var(--gold));
 }
-.credit-stats {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  color: var(--muted);
-  font-size: 12.5px;
-}
-.credit-stats b {
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
 .credit-more {
   justify-self: start;
   display: inline-flex;
@@ -2226,9 +2213,7 @@ small,
 }
 /* Intro and panel descriptions are detail text too. */
 .community-title p,
-.panel p:not(.eyebrow),
-.credit-explainer,
-.credit-explainer p {
+.panel p:not(.eyebrow) {
   font-size: var(--fs-detail);
   line-height: 1.5;
 }

@@ -22,6 +22,7 @@ import {
   getCommunityCreditEntries,
   listMyCreditEntries,
   grantCredit,
+  listCommunities,
   listCreditSenders,
   listMyCredit,
   recordRepayment,
@@ -643,11 +644,9 @@ export function CreditReportsSection({ setToast }) {
   const [groups, setGroups] = useState(null);
   const [open, setOpen] = useState("");
   useEffect(() => {
-    import("./cloud/cloudClient").then(({ listCommunities }) =>
-      listCommunities()
-        .then((list) => setGroups(list.filter((g) => g.canManage)))
-        .catch(() => setGroups([])),
-    );
+    listCommunities()
+      .then((list) => setGroups(list.filter((g) => g.canManage)))
+      .catch(() => setGroups([]));
   }, []);
   if (!groups?.length) return null;
   return (
