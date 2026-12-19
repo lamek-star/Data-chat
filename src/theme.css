@@ -1968,30 +1968,62 @@ aside nav button {
 /* ---- Sign-in screen on phones: clear the status bar and the navigation
    bar, a shorter picture so the form fits, text that wraps cleanly. ---- */
 @media (max-width: 780px) {
+  /* The picture is a banner here, not half the screen: the whole form,
+     down to the language menu, should fit without scrolling. */
+  /* Phones lock the page itself (see "a fixed app frame"), so the sign-in
+     screen scrolls on its own when a short phone can't fit the form. */
+  .welcome {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+  /* The banner takes whatever height the form leaves over, never less
+     than this and never more than 45% of the screen. */
   .welcome-story {
-    min-height: clamp(250px, 40vh, 380px);
-    padding: calc(var(--sat) + 14px) 20px 18px;
-  }
-  .welcome-copy h1 {
-    font-size: clamp(28px, 8.6vw, 38px);
-    line-height: 1.06;
-    letter-spacing: -1px;
-    margin: 10px 0 8px;
-  }
-  .welcome-copy > p:not(.eyebrow) {
-    font-size: 14px;
-    line-height: 1.5;
-  }
-  .story-icon {
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
-  }
-  .story-dots {
-    margin-top: 14px;
+    flex: 1 1 auto;
+    min-height: clamp(190px, 25vh, 260px);
+    max-height: 45dvh;
+    padding: calc(var(--sat) + 12px) 20px 14px;
   }
   .welcome-access {
-    padding: 8px 16px calc(var(--sab) + 24px);
+    flex: none;
+  }
+  .welcome-copy h1 {
+    font-size: clamp(24px, 7.2vw, 32px);
+    line-height: 1.08;
+    letter-spacing: -0.8px;
+    margin: 8px 0 0;
+  }
+  .welcome-copy > p:not(.eyebrow),
+  .story-icon {
+    display: none;
+  }
+  .story-dots {
+    margin-top: 12px;
+  }
+  .welcome-access {
+    padding: 4px 16px calc(var(--sab) + 16px);
+  }
+  .welcome-access .auth-card {
+    padding: 8px 2px 4px;
+  }
+  .welcome-access .auth-card .eyebrow {
+    margin-bottom: 8px;
+  }
+  .welcome-access .auth-card h2 + p {
+    margin-bottom: 12px;
+  }
+  .welcome-access .auth-card label {
+    margin-block: 8px;
+  }
+  .welcome-access .auth-links,
+  .welcome-access .auth-legal {
+    margin-top: 10px;
+  }
+  .welcome-access .language-picker {
+    margin-top: 8px;
   }
   .fingerprint-signin {
     white-space: normal;
@@ -2000,14 +2032,10 @@ aside nav button {
     min-height: 48px;
   }
 }
-/* Short phones: keep the title, drop the sentence under it. */
+/* Short phones: an even smaller banner. */
 @media (max-width: 780px) and (max-height: 760px) {
   .welcome-story {
-    min-height: clamp(200px, 32vh, 300px);
-  }
-  .welcome-copy > p:not(.eyebrow),
-  .story-icon {
-    display: none;
+    min-height: 160px;
   }
 }
 
@@ -2405,4 +2433,75 @@ textarea {
 }
 .seal-opened dt {
   flex: none;
+}
+
+/* ---- Photos in chat (paperclip) ---- */
+.bubble.photo-bubble {
+  padding: 4px 4px 6px;
+  width: min(280px, 70vw);
+}
+.chat-photo {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.25);
+  cursor: zoom-in;
+}
+.chat-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 360px;
+  object-fit: cover;
+}
+.chat-photo:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.bubble.photo-bubble small {
+  padding-inline: 6px;
+}
+.photo-viewer {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+.photo-viewer img {
+  max-width: 100%;
+  max-height: 72dvh;
+  border-radius: 14px;
+  object-fit: contain;
+}
+.photo-viewer small {
+  color: var(--muted);
+}
+
+/* ---- Transaction card: current status, kept up to date ---- */
+.transaction-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 2px 0 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.transaction-status svg {
+  flex: none;
+  color: var(--gold);
+}
+.transaction-status.released svg,
+.transaction-status.completed svg {
+  color: var(--green);
+}
+.transaction-status.cancelled svg {
+  color: var(--red);
+}
+.transaction-status em {
+  margin-inline-start: 6px;
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--muted);
 }

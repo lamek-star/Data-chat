@@ -83,7 +83,8 @@ import { NotificationsPanel } from "./NotificationsPanel";
 import { InPersonReceiptSection, ReceiptAskModal, ReceiptChatCard, ReceiptRequestSection, useOfflineReceiptUpload, useReceiptSync } from "./Receipts";
 import { QrScanner } from "./ui/QrScanner";
 import { contactLink, normalizeContactCode, parseContactScan, scanProblem } from "./contactScan";
-import { downscaleImage } from "./lib/images";
+import { downscaleImage, photoForChat, safeChatImage } from "./lib/images";
+import { latestTransactionMessages, transactionPayload, transactionText, updatePayload } from "./lib/transactionShare";
 import { passwordProblem } from "./lib/passwordKey";
 import QRCode from "qrcode";
 import { Html5Qrcode } from "html5-qrcode";
@@ -499,40 +500,6 @@ const moneyTotals = (list) => {
 const today = () => new Date().toISOString().slice(0, 10);
 const uid = (p = "id") =>
   p + "-" + Date.now().toString(36) + crypto.randomUUID().slice(0, 6);
-const transactionPayload = (record) => ({
-  version: 1,
-  type: "datachat-transaction-record",
-  reference: record.id,
-  sender: record.sender,
-  senderPhone: record.senderPhone || "",
-  receiver: record.receiver,
-  receiverPhone: record.receiverPhone || "",
-  from: record.from,
-  to: record.to,
-  amount: Number(record.amount) || 0,
-  currency: record.currency || "USD",
-  rate: Number(record.rate) || 1,
-  account: record.account || "",
-  category: record.category || "Remittance",
-  date: record.date || today(),
-  status: record.status || "Pending",
-  securityKey: record.key || "",
-  note: record.remark || "",
-});
-const transactionText = (data) =>
-  [
-    "DATACHAT TRANSACTION RECORD",
-    `Reference: ${data.reference}`,
-    `Sender: ${data.sender} (${data.senderPhone || "No phone"})`,
-    `Receiver: ${data.receiver} (${data.receiverPhone || "No phone"})`,
-    `Route: ${data.from} to ${data.to}`,
-    `Amount: ${data.amount} ${data.currency}`,
-    `Rate: ${data.rate}`,
-    `Date: ${data.date}`,
-    `Status: ${data.status}`,
-    `Security key: ${data.securityKey || "Not generated"}`,
-    `Note: ${data.note || "None"}`,
-  ].join("\n");
 // Browsers download; the Android app opens the share sheet (src/lib/saveFile.js).
 const downloadText = (filename, content) =>
   saveFile(filename, content).catch((error) => alert(error.message));
@@ -3395,8 +3362,10 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
     [alertsOpen, setAlertsOpen] = useState(false),
     [report, setReport] = useState(null),
     [deleting, setDeleting] = useState(null),
-    [attachments, setAttachments] = useState(false);
+    [sendingPhoto, setSendingPhoto] = useState(false),
+    [viewingPhoto, setViewingPhoto] = useState(null);
   const messagesRef = useRef(null);
+  const photoInputRef = useRef(null);
   const recorderRef = useRef(null);
   const recordingChunksRef = useRef([]);
   const [recording, setRecording] = useState(false);
@@ -3404,6 +3373,8 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
     msgs = db.messages.filter(
       (x) => x.owner === user.id && x.contact === selected,
     );
+  // Every card of a transfer shows its newest status, not the one it was sent with.
+  const latestCards = latestTransactionMessages(msgs);
   const openUnread = selected ? unreadCounts[selected] || 0 : 0;
   // Tell the messaging layer which chat is open, and mark it read.
   useEffect(() => {
@@ -3458,32 +3429,33 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
     }));
     deliver(c, message);
   };
-  const sendTransaction = async (record) => {
-    if (!c || c.blocked) return;
-    const transaction = transactionPayload(record);
-    const content = transactionText(transaction);
-    const message = {
-      id: c.remoteUserId ? crypto.randomUUID() : uid("m"),
-      owner: user.id,
-      contact: c.id,
-      sender: "me",
-      content,
-      time: new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-      recordId: record.id,
-      transaction,
-      cloudMessage: Boolean(c.remoteUserId),
-      deliveryStatus: c.remoteUserId ? "sending" : "sent",
-    };
-    save((d) => ({
-      ...d,
-      messages: [...d.messages, message],
-    }));
-    setAttachments(false);
-    deliver(c, message);
-    setToast(tx("Transaction {0} {1} to {2}", record.id, c.remoteUserId ? "is on its way" : "sent", c.name));
+  /** The paperclip: a photo from the gallery or camera, shrunk to fit a message. */
+  const sendPhoto = async (file) => {
+    if (!file || !c) return;
+    if (c.blocked) return setToast(tx("This member is blocked"));
+    setSendingPhoto(true);
+    try {
+      const photo = await photoForChat(file);
+      const message = {
+        id: c.remoteUserId ? crypto.randomUUID() : uid("m"),
+        owner: user.id,
+        contact: c.id,
+        sender: "me",
+        content: "Photo",
+        imageUrl: photo.url,
+        imageWidth: photo.width,
+        imageHeight: photo.height,
+        cloudMessage: Boolean(c.remoteUserId),
+        deliveryStatus: c.remoteUserId ? "sending" : "sent",
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      };
+      save((d) => ({ ...d, messages: [...d.messages, message] }));
+      deliver(c, message);
+    } catch (error) {
+      setToast(tx(error.message));
+    } finally {
+      setSendingPhoto(false);
+    }
   };
   const toggleVoiceRecording = async () => {
     if (user.plan !== "Pro") return setToast(tx("Voice messages are available with DataChat Pro"));
@@ -3656,14 +3628,29 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
                   <TransactionChatCard
                     key={m.id}
                     message={m}
+                    latest={latestCards.get(m.transaction.reference)}
                     db={db}
                     save={save}
                     user={user}
                     setToast={setToast}
                   />
                 ) : (
-                  <div key={m.id} className={"bubble " + m.sender}>
-                    {m.voiceUrl ? <audio className="voice-message" controls preload="metadata" src={m.voiceUrl}>{tx("Voice message")}</audio> : m.content}
+                  <div key={m.id} className={"bubble " + m.sender + (m.imageUrl ? " photo-bubble" : "")}>
+                    {m.imageUrl ? (
+                      safeChatImage(m.imageUrl) ? (
+                        <button type="button" className="chat-photo" onClick={() => setViewingPhoto(m)} aria-label={tx("Open photo")}>
+                          <img
+                            src={m.imageUrl}
+                            alt={m.sender === "me" ? tx("Your photo") : tx("Photo from {0}", c.name)}
+                            width={m.imageWidth || undefined}
+                            height={m.imageHeight || undefined}
+                            loading="lazy"
+                          />
+                        </button>
+                      ) : (
+                        <span className="muted">{tx("This photo can't be shown.")}</span>
+                      )
+                    ) : m.voiceUrl ? <audio className="voice-message" controls preload="metadata" src={m.voiceUrl}>{tx("Voice message")}</audio> : m.content}
                     {m.sealCode && m.sender === "them" && (
                       <button className="secondary seal-chat-button" onClick={() => requestOpenSeal(m.sealCode)}>
                         <Icon name="Fingerprint" size={16} /> {tx("Open with fingerprint")}
@@ -3680,46 +3667,28 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
               )}
             </div>
             <form className="composer" onSubmit={send}>
-              {attachments && (
-                <div className="transaction-picker">
-                  <div>
-                    <b>{tx("Share a transaction")}</b>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      onClick={() => setAttachments(false)}
-                      aria-label={tx("Close transaction picker")}
-                    >
-                      <Icon name="X" />
-                    </button>
-                  </div>
-                  {db.records
-                    .filter((x) => x.owner === user.id)
-                    .map((r) => (
-                      <button
-                        type="button"
-                        key={r.id}
-                        onClick={() => sendTransaction(r)}
-                      >
-                        <span>
-                          <b>{r.id}</b>
-                          <small>
-                            {r.receiver} · {r.amount} {r.currency}
-                          </small>
-                        </span>
-                        <Icon name="Send" />
-                      </button>
-                    ))}
-                </div>
-              )}
+              {/* Phones offer the gallery and the camera for this picker. */}
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = ""; // the same photo can be picked again
+                  sendPhoto(file);
+                }}
+              />
               <button
                 type="button"
                 className="icon-btn"
-                onClick={() => setAttachments((x) => !x)}
-                aria-label={tx("Add transaction to message")}
-                title={tx("Share transaction")}
+                onClick={() => photoInputRef.current?.click()}
+                disabled={sendingPhoto}
+                aria-busy={sendingPhoto}
+                aria-label={tx("Send a photo")}
+                title={tx("Send a photo")}
               >
-                <Icon name="Paperclip" />
+                <Icon name={sendingPhoto ? "LoaderCircle" : "Paperclip"} />
               </button>
               {/* Grows upward with the text, like other chat apps. On phones
                   Enter adds a line (send with the button); on a computer
@@ -3780,6 +3749,14 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
           }}
           close={() => setAlertsOpen(false)}
         />
+      )}
+      {viewingPhoto && safeChatImage(viewingPhoto.imageUrl) && (
+        <Modal title={viewingPhoto.sender === "me" ? tx("Your photo") : tx("Photo from {0}", c?.name || "")} close={() => setViewingPhoto(null)} wide>
+          <div className="photo-viewer">
+            <img src={viewingPhoto.imageUrl} alt={tx("Full-size photo")} />
+            <small>{viewingPhoto.time}</small>
+          </div>
+        </Modal>
       )}
       {deleting && (
         <Modal title={tx("Delete contact?")} close={() => setDeleting(null)}>
@@ -4490,6 +4467,33 @@ function Records({ db, save, user, setToast, messaging }) {
     }));
     setToast(tx("Transaction updated"));
   };
+  /**
+   * The receiver was confirmed: the contact chosen in "Send updates to" gets
+   * the updated card in chat, without its security key. No contact chosen,
+   * or one since deleted or blocked: nothing is sent.
+   */
+  const sendConfirmedUpdate = (record) => {
+    const contact = db.contacts.find((x) => x.id === record.updateContact && x.owner === user.id && !x.deletedAt);
+    if (!contact) return;
+    if (contact.blocked) return setToast(tx("Update not sent: {0} is blocked", contact.name));
+    const remote = Boolean(contact.remoteUserId);
+    const transaction = updatePayload(record);
+    const message = {
+      id: remote ? crypto.randomUUID() : uid("m"),
+      owner: user.id,
+      contact: contact.id,
+      sender: "me",
+      content: transactionText(transaction),
+      recordId: record.id,
+      transaction,
+      cloudMessage: remote,
+      deliveryStatus: remote ? "sending" : "sent",
+      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    };
+    save((d) => ({ ...d, messages: [...d.messages, message] }));
+    if (remote) messaging?.queueMessage(contact.remoteUserId, message);
+    setToast(tx("Receiver confirmed. Update sent to {0}", contact.name));
+  };
   const del = (id) => {
     if (confirm(tx("Delete this transaction?")))
       save((d) => ({ ...d, records: d.records.filter((r) => r.id !== id) }));
@@ -4652,6 +4656,7 @@ function Records({ db, save, user, setToast, messaging }) {
       {edit && (
         <RecordModal
           user={user}
+          contacts={db.contacts.filter((x) => x.owner === user.id && !x.deletedAt && !x.blocked)}
           record={edit}
           save={save}
           close={() => setEdit(null)}
@@ -4670,12 +4675,14 @@ function Records({ db, save, user, setToast, messaging }) {
           record={handoff}
           close={() => setHandoff(null)}
           confirm={() => {
-            update(handoff.id, {
+            const changes = {
               status: "Completed",
               tag: "Verified",
               handoffStatus: "Cash released",
               handoffAt: new Date().toISOString(),
-            });
+            };
+            update(handoff.id, changes);
+            sendConfirmedUpdate({ ...handoff, ...changes });
             setHandoff(null);
           }}
           setToast={setToast}
@@ -4824,12 +4831,16 @@ function RecordRow({ r, edit, del, update, handoff, share, deliver }) {
     </tr>
   );
 }
-function TransactionChatCard({ message, db, save, user, setToast }) {
+function TransactionChatCard({ message, latest, db, save, user, setToast }) {
   const [qr, setQr] = useState("");
   const [expanded, setExpanded] = useState(false);
   const [keyVisible, setKeyVisible] = useState(false);
   const cardRef = useRef(null);
   const data = message.transaction;
+  // A later card for this transfer (e.g. "receiver confirmed") has the newer status.
+  const newest = latest?.transaction || data;
+  const newerCard = latest && latest.id !== message.id;
+  const statusText = newest.handoffStatus ? tx(newest.handoffStatus) : tx(newest.status || "Pending");
   useEffect(() => {
     if (!expanded) return;
     // Once the details have opened, bring the whole card into view so a card
@@ -4906,7 +4917,7 @@ function TransactionChatCard({ message, db, save, user, setToast }) {
     >
       <div className="transaction-message-head">
         <span>
-          <Icon name="ReceiptText" />
+          <Icon name={data.update ? "BadgeCheck" : "ReceiptText"} />
           <b>{data.reference}</b>
         </span>
         <small>{message.time}</small>
@@ -4923,6 +4934,13 @@ function TransactionChatCard({ message, db, save, user, setToast }) {
           <Icon name={expanded ? "ChevronUp" : "ChevronDown"} />
         </button>
       </div>
+      <p className={`transaction-status ${newest.handoffStatus ? "released" : String(newest.status || "pending").toLowerCase()}`}>
+        <Icon name={newest.handoffStatus ? "CircleCheck" : "Clock"} size={15} />
+        <span>
+          {data.update && !newerCard ? tx("Receiver confirmed · {0}", statusText) : statusText}
+          {newerCard && <em>{tx("Updated {0}", latest.time)}</em>}
+        </span>
+      </p>
       <div className="transaction-message-body">
         {qr && (
           <img
@@ -4956,7 +4974,9 @@ function TransactionChatCard({ message, db, save, user, setToast }) {
                   ? keyVisible
                     ? data.securityKey
                     : "••••••"
-                  : tx("Not generated")}
+                  : data.update
+                    ? tx("Not sent with updates")
+                    : tx("Not generated")}
               </span>
               {data.securityKey && (
                 <button
@@ -5192,7 +5212,7 @@ function ShareRecordModal({ record, db, save, user, close, setToast, messaging }
     </Modal>
   );
 }
-function RecordModal({ record, user, save, close, setToast }) {
+function RecordModal({ record, user, contacts = [], save, close, setToast }) {
   const currencies = useCurrencyCodes();
   const isNew = !record.id,
     submit = (e) => {
@@ -5353,6 +5373,16 @@ function RecordModal({ record, user, save, close, setToast }) {
             />
             <Icon name="ShieldCheck" />
           </div>
+        </label>
+        <label className="full">
+         {tx("Send updates to")}
+          <Select name="updateContact" defaultValue={record.updateContact || ""} aria-label={tx("Send updates to")}>
+            <option value="">{tx("No one")}</option>
+            {contacts.map((x) => (
+              <option key={x.id} value={x.id}>{x.name}</option>
+            ))}
+          </Select>
+          <small className="muted">{tx("When the receiver is confirmed, this contact gets the updated transaction in chat automatically.")}</small>
         </label>
         <label className="full">
          {tx("Remark")}

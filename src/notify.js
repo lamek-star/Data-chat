@@ -60,7 +60,9 @@ export function lastMessageByContact(messages, ownerId) {
 
 export function messagePreview(m) {
   if (!m) return "";
+  if (m.transaction?.update) return `Transaction ${m.transaction.reference || ""}: receiver confirmed`;
   if (m.transaction) return `Transaction ${m.transaction.reference || ""}`.trim();
+  if (m.imageUrl) return "Photo";
   if (m.voiceUrl) return "Voice message";
   if (m.sealCode) return "Locked transfer";
   return String(m.content || "").replace(/\s+/g, " ").slice(0, 80);
