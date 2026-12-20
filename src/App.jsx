@@ -3557,11 +3557,18 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
                 onClick={() => setSelected(x.id)}
                 key={x.id}
               >
-                <div className="avatar" style={{ background: x.color }}>
-                  {x.name
-                    .split(" ")
-                    .map((y) => y[0])
-                    .slice(0, 2)}
+                <div
+                  className={`avatar ${x.profilePhoto ? "has-photo" : ""}`}
+                  style={x.profilePhoto ? undefined : { background: x.color }}
+                >
+                  {x.profilePhoto ? (
+                    <img src={x.profilePhoto} alt="" loading="lazy" />
+                  ) : (
+                    x.name
+                      .split(" ")
+                      .map((y) => y[0])
+                      .slice(0, 2)
+                  )}
                 </div>
                 <div className="contact-text">
                   <b>{x.name}</b>

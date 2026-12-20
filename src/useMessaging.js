@@ -43,6 +43,27 @@ export function contactFromProfile(profile, ownerId, index) {
   };
 }
 
+/**
+ * Contacts with their members' current profile photos. A photo is copied
+ * when the contact is added, so one set or changed later never showed.
+ * Only the photo changes (the name is the one you saved). Returns the same
+ * array when nothing changed, so callers can skip saving.
+ */
+export function applyProfilePhotos(contacts, profiles) {
+  const photoOf = new Map((profiles || []).map((p) => [p.id, p.avatar_url || null]));
+  let changed = false;
+  const next = (contacts || []).map((c) => {
+    if (!c.remoteUserId || !photoOf.has(c.remoteUserId)) return c;
+    const photo = photoOf.get(c.remoteUserId);
+    if ((c.profilePhoto || null) === photo) return c;
+    changed = true;
+    return { ...c, profilePhoto: photo };
+  });
+  return changed ? next : contacts;
+}
+
+const PHOTO_REFRESH_MS = 10 * 60 * 1000;
+
 const visible = () => typeof document === "undefined" || document.visibilityState !== "hidden";
 
 export function useMessaging({ authUser, db, setDb, save, setToast }) {
@@ -231,6 +252,36 @@ export function useMessaging({ authUser, db, setDb, save, setToast }) {
       channelRef.current = null;
     };
   }, [me, receive]);
+
+  // Contacts' profile photos: on sign-in, then when the app comes back into
+  // view (at most every 10 minutes). One request for all contacts.
+  useEffect(() => {
+    if (!me) return;
+    let last = 0;
+    let stopped = false;
+    const refresh = async () => {
+      if (!visible() || Date.now() - last < PHOTO_REFRESH_MS) return;
+      last = Date.now();
+      const ids = dbRef.current.contacts.filter((c) => c.owner === me && c.remoteUserId && !c.deletedAt).map((c) => c.remoteUserId);
+      if (!ids.length) return;
+      try {
+        const profiles = await loadPublicProfiles(ids);
+        if (stopped) return;
+        if (applyProfilePhotos(dbRef.current.contacts, profiles) !== dbRef.current.contacts)
+          saveRef.current((d) => ({ ...d, contacts: applyProfilePhotos(d.contacts, profiles) }));
+      } catch {
+        last = 0; // offline or the server is busy: try again next time
+      }
+    };
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener(CONTACT_ADDED_EVENT, refresh);
+    return () => {
+      stopped = true;
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener(CONTACT_ADDED_EVENT, refresh);
+    };
+  }, [me]);
 
   useEffect(() => {
     if (!banner) return;
