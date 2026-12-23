@@ -26,6 +26,11 @@ export default defineConfig({
     watch: { ignored: ["**/.wrangler/**"] },
   },
   build: {
+    // Older Android phones keep an old web engine. Without this the build
+    // rewrites every "max-width: 780px" rule to "width <= 780px", which
+    // engines before Chrome 104 skip: phones then got the desktop layout.
+    target: ["chrome80", "safari14"],
+    cssTarget: ["chrome80", "safari14"],
     rollupOptions: {
       input: {
         app: resolve(__dirname, "index.html"),

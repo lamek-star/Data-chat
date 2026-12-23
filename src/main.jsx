@@ -1,3 +1,4 @@
+import "./polyfills.js"; // first: older phones need these before anything runs
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { MotionConfig } from "framer-motion";

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Select } from "./ui/Select";
 import { PhoneInput } from "./ui/PhoneInput";
 import { saveFile } from "./lib/saveFile";
@@ -3502,6 +3502,13 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
     });
     return () => cancelAnimationFrame(frame);
   }, [msgs.length, selected]);
+  // An open conversation takes the whole phone screen (theme.css .chat-open).
+  // A class, because older phones' web engines don't know CSS :has().
+  const chatOpen = Boolean(c);
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle("chat-open", chatOpen);
+    return () => document.documentElement.classList.remove("chat-open");
+  }, [chatOpen]);
   return (
     <div className="home">
       <div className={"contact-pane " + (c ? "has-chat" : "")}>

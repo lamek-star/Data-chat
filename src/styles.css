@@ -2238,7 +2238,7 @@ dd {
     border: 0;
     padding: 18px 14px;
   }
-  .contact-pane.has-chat:has(+ .chat:not(.empty-chat)) {
+  .home > .contact-pane.has-chat {
     display: none;
   }
   .chat {
@@ -2628,7 +2628,7 @@ dd {
     align-items: center;
   }
   .modal {
-    max-height: calc(100dvh - 16px);
+    max-height: calc(var(--dvh) * 100 - 16px);
   }
   .modal:not(.wide) .share-card img {
     width: 145px;
