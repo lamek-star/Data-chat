@@ -21,7 +21,7 @@ describe.each(Object.entries(FILES))("language file %s", (code, dict) => {
 
   it("every text the app shows has a line, except names and codes", () => {
     // The texts wrapped in tx("…") across the app's screens.
-    const files = ["App", "Credit", "GroupChat", "NotificationsPanel", "Receipts", "SealedTransfers", "AccountPanel", "UpdatePrompt"]
+    const files = ["App", "Credit", "GroupChat", "NotificationsPanel", "Receipts", "SealedTransfers", "AccountPanel", "UpdatePrompt", "Calculator"]
       .map((f) => `src/${f}.jsx`)
       .concat(["PhoneInput", "QrScanner", "Select"].map((f) => `src/ui/${f}.jsx`));
     const keys = new Set();

@@ -4,6 +4,8 @@ import { PhoneInput } from "./ui/PhoneInput";
 import { saveFile } from "./lib/saveFile";
 import { Share as NativeShare } from "@capacitor/share";
 import { Capacitor } from "@capacitor/core";
+import { CalculationCard, Calculator } from "./Calculator";
+import { calculationText, readCalculation } from "./lib/calculator";
 import { GroupChat } from "./GroupChat";
 import { CreditPanel, CreditReportsSection, DeliverFromCreditModal } from "./Credit";
 import { createPortal } from "react-dom";
@@ -3363,7 +3365,9 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
     [report, setReport] = useState(null),
     [deleting, setDeleting] = useState(null),
     [sendingPhoto, setSendingPhoto] = useState(false),
-    [viewingPhoto, setViewingPhoto] = useState(null);
+    [viewingPhoto, setViewingPhoto] = useState(null),
+    // null: closed; { start }: open, with a card's numbers or empty.
+    [calculator, setCalculator] = useState(null);
   const messagesRef = useRef(null);
   const photoInputRef = useRef(null);
   const recorderRef = useRef(null);
@@ -3456,6 +3460,26 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
     } finally {
       setSendingPhoto(false);
     }
+  };
+  /** The calculator's "Send to chat": the numbers travel, each side works out the card. */
+  const sendCalculation = (data) => {
+    const card = readCalculation(data);
+    if (!c || !card) return;
+    if (c.blocked) return setToast(tx("This member is blocked"));
+    const message = {
+      id: c.remoteUserId ? crypto.randomUUID() : uid("m"),
+      owner: user.id,
+      contact: c.id,
+      sender: "me",
+      content: calculationText(card),
+      calculation: { version: 1, ...data },
+      cloudMessage: Boolean(c.remoteUserId),
+      deliveryStatus: c.remoteUserId ? "sending" : "sent",
+      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    };
+    save((d) => ({ ...d, messages: [...d.messages, message] }));
+    deliver(c, message);
+    setCalculator(null);
   };
   const toggleVoiceRecording = async () => {
     if (user.plan !== "Pro") return setToast(tx("Voice messages are available with DataChat Pro"));
@@ -3664,7 +3688,9 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
                       ) : (
                         <span className="muted">{tx("This photo can't be shown.")}</span>
                       )
-                    ) : m.voiceUrl ? <audio className="voice-message" controls preload="metadata" src={m.voiceUrl}>{tx("Voice message")}</audio> : m.content}
+                    ) : m.voiceUrl ? <audio className="voice-message" controls preload="metadata" src={m.voiceUrl}>{tx("Voice message")}</audio> : readCalculation(m.calculation) ? (
+                      <CalculationCard card={readCalculation(m.calculation)} onOpen={(start) => setCalculator({ start })} />
+                    ) : m.content}
                     {m.sealCode && m.sender === "them" && (
                       <button className="secondary seal-chat-button" onClick={() => requestOpenSeal(m.sealCode)}>
                         <Icon name="Fingerprint" size={16} /> {tx("Open with fingerprint")}
@@ -3703,6 +3729,9 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
                 title={tx("Send a photo")}
               >
                 <Icon name={sendingPhoto ? "LoaderCircle" : "Paperclip"} />
+              </button>
+              <button type="button" className="icon-btn" onClick={() => setCalculator({ start: null })} disabled={c.blocked} aria-label={tx("Calculator")} title={tx("Calculator")}>
+                <Icon name="Calculator" />
               </button>
               {/* Grows upward with the text, like other chat apps. On phones
                   Enter adds a line (send with the button); on a computer
@@ -3763,6 +3792,9 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
           }}
           close={() => setAlertsOpen(false)}
         />
+      )}
+      {calculator && c && (
+        <CalculatorModal start={calculator.start} user={user} onSend={sendCalculation} close={() => setCalculator(null)} />
       )}
       {viewingPhoto && safeChatImage(viewingPhoto.imageUrl) && (
         <Modal title={viewingPhoto.sender === "me" ? tx("Your photo") : tx("Photo from {0}", c?.name || "")} close={() => setViewingPhoto(null)} wide>
@@ -6298,6 +6330,14 @@ function Setting({ icon, title, text, children }) {
       </div>
       {children}
     </div>
+  );
+}
+function CalculatorModal({ start, user, onSend, close }) {
+  const currencies = useCurrencyCodes();
+  return (
+    <Modal title={tx("Calculator")} close={close}>
+      <Calculator start={start} userId={user.id} currencies={currencies} onSend={onSend} />
+    </Modal>
   );
 }
 function Modal({ title, close, children, wide }) {
