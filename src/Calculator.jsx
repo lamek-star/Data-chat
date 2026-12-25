@@ -19,6 +19,20 @@ function KeyLabel({ name }) {
   return name;
 }
 
+/** A sum written downwards, one number per line. */
+function SumLines({ expression }) {
+  return (
+    <div className="sum-lines" dir="ltr">
+      {sumLines(expression).map((line, i) => (
+        <span key={i}>
+          <i>{line.operator}</i>
+          <span>{line.text}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function SumTab({ start, onSend }) {
   const [expression, setExpression] = useState(start);
   // After "=": the sum that was worked out. The next digit starts afresh.
@@ -57,14 +71,7 @@ function SumTab({ start, onSend }) {
       <div className="calc-sum" ref={padRef} tabIndex={-1} onKeyDown={onKeyDown} dir="ltr">
         <div className="calc-display" aria-live="polite">
           <div className="calc-lines" ref={linesRef}>
-            <div>
-              {sumLines(finished || expression || "0").map((line, i) => (
-                <span key={i}>
-                  <i>{line.operator}</i>
-                  <span>{line.text}</span>
-                </span>
-              ))}
-            </div>
+            <SumLines expression={finished || expression || "0"} />
           </div>
           <b className={answer.error === "zero" || answer.error === "large" ? "calc-error" : ""}>{message || "\u00a0"}</b>
         </div>
@@ -210,8 +217,17 @@ export function CalculationCard({ card, onOpen }) {
   return (
     <div className="calc-card">
       <span className="calc-card-kind"><CalculatorIcon size={14} strokeWidth={1.8} /> {card.kind === "sum" ? tx("Calculator") : tx("Currency exchange")}</span>
-      <span className="calc-card-from" dir="ltr">{card.kind === "sum" ? card.sum : card.amount} =</span>
-      <b dir="ltr">{card.result}</b>
+      {card.kind === "sum" ? (
+        <div className="calc-card-sum" dir="ltr">
+          <SumLines expression={card.expression.replace(/[+−×÷]+$/, "")} />
+          <b>= {card.result}</b>
+        </div>
+      ) : (
+        <>
+          <span dir="ltr">{card.amount} =</span>
+          <b dir="ltr">{card.result}</b>
+        </>
+      )}
       {card.kind === "exchange" && (
         <dl>
           <div><dt>{tx("Rate")}</dt><dd dir="ltr">1 {card.base} = {card.rate} {card.quote}</dd></div>

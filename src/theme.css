@@ -2545,19 +2545,21 @@ textarea {
   line-height: 27px;
   font-variant-numeric: tabular-nums;
 }
-.calc-lines > div {
+.calc-lines .sum-lines {
   min-width: 45%;
   max-width: 100%;
   margin: auto 0 0 auto;
 }
-.calc-lines > div > span {
+.calc-lines i {
+  color: var(--gold2);
+}
+.sum-lines > span {
   display: flex;
   justify-content: space-between;
 }
-.calc-lines i {
+.sum-lines i {
   flex: none;
   min-width: 26px;
-  color: var(--gold2);
   font-style: normal;
   text-align: left;
 }
@@ -2734,6 +2736,22 @@ textarea {
 .calc-card > b {
   font-size: 20px;
   line-height: 1.25;
+}
+/* The sum in a message, as it looks in the calculator. */
+.calc-card .calc-card-sum {
+  justify-self: stretch;
+  font-size: 17px;
+  line-height: 24px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.calc-card-sum b {
+  display: block;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid currentColor;
+  font-size: 20px;
+  line-height: 26px;
 }
 .calc-card dl {
   display: grid;
