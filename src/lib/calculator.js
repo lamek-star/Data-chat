@@ -132,6 +132,17 @@ export const showExpression = (expression) =>
     .replace(/(.)([+−×÷])/g, "$1 $2 ")
     .trimEnd();
 
+/**
+ * The sum written downwards, one number per line: [{ operator, text }].
+ * With + or − in the sum, "50 × 2" stays on one line, because × and ÷ are
+ * worked out first: "100, + 50, × 2" would read as 300 instead of 200.
+ */
+export function sumLines(expression) {
+  const mixed = /[+−]/.test(expression.slice(1));
+  const lines = expression.match(mixed ? /^.[^+−]*|[+−][^+−]*/g : /^.[^×÷]*|[×÷][^×÷]*/g);
+  return lines.map((line, i) => (i ? { operator: line[0], text: showExpression(line.slice(1)) } : { operator: "", text: showExpression(line) }));
+}
+
 // ------------------------------------------------------------ exchange --
 
 /**

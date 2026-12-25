@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculationText, evaluate, exchange, formatMoney, formatValue, isSum, parseNumber, pressKey, rateFor, readCalculation, showExpression } from "../../src/lib/calculator.js";
+import { calculationText, evaluate, exchange, formatMoney, formatValue, isSum, parseNumber, pressKey, rateFor, readCalculation, showExpression, sumLines } from "../../src/lib/calculator.js";
 
 const type = (keys) => keys.split(" ").reduce(pressKey, "");
 const answer = (sum) => { const r = evaluate(sum); return r.error || formatValue(r.value); };
@@ -28,6 +28,21 @@ describe("sums", () => {
     expect(["5", "−5", "5+", ""].map(isSum)).toEqual([false, false, false, false]);
     expect(["5+1", "50%", "5+0.5"].map(isSum)).toEqual([true, true, true]);
     expect(showExpression("−1250.50×3")).toBe("−1,250.50 × 3");
+  });
+});
+
+describe("a sum written downwards", () => {
+  const lines = (sum) => sumLines(sum).map((l) => `${l.operator} ${l.text}`.trim());
+  it("gives every number its own line", () => {
+    expect(lines("1250+300−50")).toEqual(["1,250", "+ 300", "− 50"]);
+    expect(lines("−1250×3÷2")).toEqual(["−1,250", "× 3", "÷ 2"]);
+    expect(lines("200+10%")).toEqual(["200", "+ 10%"]);
+    expect(lines("5+")).toEqual(["5", "+"]);
+    expect(lines("7")).toEqual(["7"]);
+  });
+  it("keeps × and ÷ with their number when there is + or − too", () => {
+    expect(lines("100+50×2")).toEqual(["100", "+ 50 × 2"]);
+    expect(lines("−4×2+1")).toEqual(["−4 × 2", "+ 1"]);
   });
 });
 

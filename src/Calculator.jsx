@@ -7,7 +7,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeftRight, ArrowUpDown, Calculator as CalculatorIcon, Delete, Send } from "lucide-react";
 import { Select } from "./ui/Select";
 import { getFxRates } from "./services/publicApis";
-import { evaluate, exchange, formatMoney, formatValue, isSum, loadRates, pressKey, rateFor, readCalculation, rememberRate, showExpression } from "./lib/calculator";
+import { evaluate, exchange, formatMoney, formatValue, isSum, loadRates, pressKey, rateFor, readCalculation, rememberRate, sumLines } from "./lib/calculator";
 import { tx } from "./i18n/index.js";
 
 const KEYS = ["clear", "back", "%", "÷", "7", "8", "9", "×", "4", "5", "6", "−", "1", "2", "3", "+", "0", ".", "="];
@@ -25,6 +25,11 @@ function SumTab({ start, onSend }) {
   const [finished, setFinished] = useState("");
   const padRef = useRef(null);
   useEffect(() => padRef.current?.focus({ preventScroll: true }), []);
+  const linesRef = useRef(null);
+  // The newest number stays in view.
+  useEffect(() => {
+    linesRef.current.scrollTop = linesRef.current.scrollHeight;
+  }, [expression, finished]);
   const answer = evaluate(expression);
   const sum = finished || (isSum(expression) && answer.value ? expression : "");
   const press = (key) => {
@@ -46,13 +51,22 @@ function SumTab({ start, onSend }) {
     press(key);
   };
   const message =
-    answer.error === "zero" ? tx("Can't divide by zero.") : answer.error === "large" ? tx("This number is too large.") : isSum(expression) && answer.value ? `= ${formatValue(answer.value)}` : finished ? `${showExpression(finished)} =` : "";
+    answer.error === "zero" ? tx("Can't divide by zero.") : answer.error === "large" ? tx("This number is too large.") : sum ? `= ${formatValue(answer.value)}` : "";
   return (
     <>
       <div className="calc-sum" ref={padRef} tabIndex={-1} onKeyDown={onKeyDown} dir="ltr">
         <div className="calc-display" aria-live="polite">
-          <b>{showExpression(expression) || "0"}</b>
-          <small className={answer.error === "zero" || answer.error === "large" ? "calc-error" : ""}>{message || "\u00a0"}</small>
+          <div className="calc-lines" ref={linesRef}>
+            <div>
+              {sumLines(finished || expression || "0").map((line, i) => (
+                <span key={i}>
+                  <i>{line.operator}</i>
+                  <span>{line.text}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+          <b className={answer.error === "zero" || answer.error === "large" ? "calc-error" : ""}>{message || "\u00a0"}</b>
         </div>
         <div className="calc-keys">
           {KEYS.map((key) => (
