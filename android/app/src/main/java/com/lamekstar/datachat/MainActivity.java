@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.WebView;
+import androidx.activity.OnBackPressedCallback;
 import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewFeature;
 import com.getcapacitor.BridgeActivity;
@@ -26,7 +27,29 @@ public class MainActivity extends BridgeActivity {
             WebSettingsCompat.setWebAuthenticationSupport(
                 webView.getSettings(), WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_APP);
         }
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                goBackInApp();
+            }
+        });
         openAppLink(getIntent());
+    }
+
+    /**
+     * The phone's Back button: the page closes its newest window, chat or page
+     * (src/backStack.js). With nothing left to close, the app goes to the
+     * background, still open, instead of being shut down.
+     */
+    private void goBackInApp() {
+        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+        if (webView == null) {
+            moveTaskToBack(true);
+            return;
+        }
+        webView.evaluateJavascript("!!(window.datachatBack && window.datachatBack())", handled -> {
+            if (!"true".equals(handled)) moveTaskToBack(true);
+        });
     }
 
     /** A contact or locked-transfer link tapped while the app is already open. */

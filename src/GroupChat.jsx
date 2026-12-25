@@ -7,6 +7,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Crown, Mic, Send, Square, Users, UsersRound, X } from "lucide-react";
+import { useBack } from "./backStack";
 import { listGroupMembers, listGroupMessages, sendGroupMessage } from "./cloud/cloudClient";
 
 import { tx } from "./i18n/index.js";
@@ -68,6 +69,8 @@ export function GroupChat({ group, user, close, setToast }) {
     };
   }, [group.id]);
 
+  useBack(true, close);
+  useBack(showMembers, () => setShowMembers(false));
   // Newest message in view; Escape closes.
   useEffect(() => {
     const el = listRef.current;

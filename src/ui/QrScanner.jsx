@@ -6,11 +6,13 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Html5Qrcode } from "html5-qrcode";
 import { X } from "lucide-react";
+import { useBack } from "../backStack";
 
 import { tx } from "../i18n/index.js";
 let counter = 0;
 
 export function QrScanner({ title = "Scan a QR code", hint, onResult, close }) {
+  useBack(true, close);
   const [id] = useState(() => `qr-scanner-${++counter}`);
   const [error, setError] = useState("");
   const scannerRef = useRef(null);

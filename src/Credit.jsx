@@ -14,6 +14,7 @@
  */
 import React, { useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronUp, Download, FileBarChart, HandCoins, RotateCcw, Wallet, X } from "lucide-react";
+import { useBack } from "./backStack";
 import { Select } from "./ui/Select";
 import { saveFile } from "./lib/saveFile";
 import {
@@ -115,6 +116,7 @@ function LimitCard({ line, title, actions, showCreditor }) {
 }
 
 function AmountForm({ title, subtitle, submitLabel, currencies, fixedCurrency, max, onSubmit, close }) {
+  useBack(true, close);
   const [busy, setBusy] = useState(false);
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
@@ -193,6 +195,7 @@ async function exportFile(name, rows, setToast, done) {
 
 /** Per-community report: every member's limit, what they owe and to whom, with totals. */
 export function CreditReport({ groupId, close, setToast }) {
+  useBack(true, close);
   const [view, setView] = useState(null);
   useEffect(() => {
     getCommunityCredit(groupId)
@@ -512,6 +515,7 @@ export function CreditPanel({ groups, setToast, currencies }) {
 
 /** From a transaction: you paid the cash for a sender; charge it to their credit (or undo that). */
 export function DeliverFromCreditModal({ record, save, close, setToast }) {
+  useBack(true, close);
   const [senders, setSenders] = useState(null);
   const [lineId, setLineId] = useState("");
   const [busy, setBusy] = useState(false);

@@ -4,6 +4,7 @@
  * the amount (shared/receipts.js stores nothing else). Their answer comes
  * back to the sender's app, which updates its own record.
  */
+import { useBack } from "./backStack";
 import { Select } from "./ui/Select";
 import React, { useEffect, useRef, useState } from "react";
 import { CheckCircle2, CircleHelp, Clock3, QrCode, ScanLine, ShieldCheck, WifiOff, XCircle } from "lucide-react";
@@ -377,6 +378,7 @@ export function InPersonReceiptSection({ record, user, save, setToast }) {
 
 /** The receiver: confirm a payment from a scanned question code, then show the signed answer. */
 export function ReceiptAskModal({ code, user, close, setToast }) {
+  useBack(true, close);
   const q = decodeCode("DCR1", code);
   const [answerCode, setAnswerCode] = useState("");
   const [busy, setBusy] = useState(false);

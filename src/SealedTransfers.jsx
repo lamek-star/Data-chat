@@ -2,6 +2,7 @@
 // The sender locks a transfer to a receiver; the QR code holds only a link
 // with a random code. The receiver opens it with their fingerprint, face or
 // device PIN (a passkey), and the server checks that before showing details.
+import { useBack } from "./backStack";
 import { Select } from "./ui/Select";
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -48,6 +49,7 @@ const deviceLabel = () => {
 const when = (iso) => (iso ? new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "");
 
 function Sheet({ title, close, children }) {
+  useBack(true, close);
   return createPortal(
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <section className="modal" role="dialog" aria-modal="true" aria-label={title}>

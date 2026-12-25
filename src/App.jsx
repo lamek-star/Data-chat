@@ -6,6 +6,7 @@ import { Share as NativeShare } from "@capacitor/share";
 import { Capacitor } from "@capacitor/core";
 import { CalculationCard, Calculator } from "./Calculator";
 import { calculationText, readCalculation } from "./lib/calculator";
+import { BackLayer, useBack, visitPage } from "./backStack";
 import { GroupChat } from "./GroupChat";
 import { CreditPanel, CreditReportsSection, DeliverFromCreditModal } from "./Credit";
 import { createPortal } from "react-dom";
@@ -578,10 +579,13 @@ function App() {
         : JSON.parse(localStorage.getItem("dc-user") || "null"),
     ),
     [cloudAuthUser, setCloudAuthUser] = useState(null),
-    [page, setPage] = useState("home"),
+    [trail, setTrail] = useState(["home"]), // pages visited, for the Back button
     [toast, setToast] = useState(""),
     [onboarding, setOnboarding] = useState(false),
     [sealCode, setSealCode] = useState(() => extractSealCode(window.location.href));
+
+  const page = trail[trail.length - 1];
+  const setPage = (next) => setTrail((t) => visitPage(t, next));
 
   // Locked transfers open from a scanned link (?seal=...), the scanner or chat.
   useEffect(() => {
@@ -857,7 +861,7 @@ function App() {
       params.delete("page");
       params.delete("join");
       const rest = params.toString();
-      window.history.replaceState({}, "", window.location.pathname + (rest ? `?${rest}` : ""));
+      window.history.replaceState(window.history.state, "", window.location.pathname + (rest ? `?${rest}` : ""));
     }
     const fromWorker = (event) => event.data?.type === "datachat-open" && openTarget(event.data.url);
     const fromApp = (event) => openTarget(event.detail);
@@ -876,7 +880,7 @@ function App() {
   const clearPendingAdd = () => {
     setPendingAdd("");
     if (new URLSearchParams(window.location.search).has("add"))
-      window.history.replaceState({}, "", window.location.pathname);
+      window.history.replaceState(window.history.state, "", window.location.pathname);
   };
 
   useEffect(() => {
@@ -886,7 +890,7 @@ function App() {
     const sessionId = params.get("session_id");
     if (checkout === "cancelled") {
       setToast(tx("Checkout cancelled. No charge was made."));
-      window.history.replaceState({}, "", window.location.pathname);
+      window.history.replaceState(window.history.state, "", window.location.pathname);
       return;
     }
     if (checkout !== "success" || !sessionId) return;
@@ -910,7 +914,7 @@ function App() {
         setToast(tx("Payment confirmed. DataChat Pro is now active."));
       })
       .catch((error) => setToast(error.message))
-      .finally(() => window.history.replaceState({}, "", window.location.pathname));
+      .finally(() => window.history.replaceState(window.history.state, "", window.location.pathname));
   }, [user?.id]);
 
   const save = (fn) =>
@@ -977,6 +981,9 @@ function App() {
   return (
     <div className="app">
       <AppLockGate logout={logout} />
+      {trail.slice(1).map((p) => (
+        <BackLayer key={p} onBack={() => setTrail((t) => (t.length > 1 ? t.slice(0, -1) : t))} />
+      ))}
       {(offlineView || (cloudConfigured && !online)) && (
         <div className="offline-bar" role="status">
           <Icon name="WifiOff" size={15} />
@@ -1079,7 +1086,7 @@ function App() {
           close={() => {
             setSealCode("");
             if (new URLSearchParams(window.location.search).has("seal"))
-              window.history.replaceState({}, "", window.location.pathname);
+              window.history.replaceState(window.history.state, "", window.location.pathname);
           }}
         />
       )}
@@ -1096,6 +1103,9 @@ function Auth({ db, save, login }) {
   const [showPassword, setShowPassword] = useState(false);
   const [slide, setSlide] = useState(0);
   const [agreementOpen, setAgreementOpen] = useState(false);
+  // Back returns from "Create an account", "Forgot password?" and the code step.
+  useBack(mode !== "login" && !pwOffer, () => (setMode("login"), setErr("")));
+  useBack(Boolean(otpStep) && !pwOffer, () => (setOtpStep(null), setErr("")));
   const slides = [
     {
       image: "/assets/welcome-community.png",
@@ -1512,6 +1522,7 @@ function Auth({ db, save, login }) {
 }
 function Onboarding({ user, close }) {
   const [step, setStep] = useState(0);
+  useBack(true, () => (step ? setStep(step - 1) : close()));
   const steps = [
     {
       icon: "Sparkles",
@@ -3529,6 +3540,8 @@ function Home({ db, save, user, setToast, setPage, messaging, unreadCounts = {},
   // An open conversation takes the whole phone screen (theme.css .chat-open).
   // A class, because older phones' web engines don't know CSS :has().
   const chatOpen = Boolean(c);
+  // On phones the chat covers the list, so Back returns to the list.
+  useBack(chatOpen && window.matchMedia?.("(max-width: 780px)").matches, () => setSelected(null));
   useLayoutEffect(() => {
     document.documentElement.classList.toggle("chat-open", chatOpen);
     return () => document.documentElement.classList.remove("chat-open");
@@ -6341,6 +6354,7 @@ function CalculatorModal({ start, user, onSend, close }) {
   );
 }
 function Modal({ title, close, children, wide }) {
+  useBack(true, close);
   return createPortal(
     <motion.div
       className="scrim"
@@ -6439,6 +6453,7 @@ function AppLockGate({ logout }) {
     document.addEventListener("visibilitychange", onShow);
     return () => document.removeEventListener("visibilitychange", onShow);
   }, [locked]);
+  useBack(locked && settings.on, () => false, { lock: true }); // Back leaves the app, never the lock
   if (!locked || !settings.on) return null;
   return createPortal(
     <div className="app-lock" role="dialog" aria-modal="true" aria-label={tx("DataChat is locked")}>

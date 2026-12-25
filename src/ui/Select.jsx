@@ -10,6 +10,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search } from "lucide-react";
+import { useBack } from "../backStack";
 
 import { tx } from "../i18n/index.js";
 const SEARCH_FROM = 9; // show a search box for this many options or more
@@ -25,6 +26,7 @@ export function Select({ className = "", style, children, disabled, "aria-label"
   const [options, setOptions] = useState([]);
   const [query, setQuery] = useState("");
   const [pos, setPos] = useState(null);
+  useBack(open, () => setOpen(false));
 
   // Shown text follows the real <select>, whatever changed it.
   const syncLabel = () => {

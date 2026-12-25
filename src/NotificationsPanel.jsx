@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Bell, BellOff, MessageCircle, Smartphone, Volume2, Vibrate, X } from "lucide-react";
+import { useBack } from "./backStack";
 import { alertPrefs, messagePreview, pushReady, requestSystemPermission, setAlertPrefs, syncPushSubscription, systemPermission } from "./notify";
 
 import { tx } from "./i18n/index.js";
@@ -9,6 +10,7 @@ import { tx } from "./i18n/index.js";
  * the member's alert settings (sound, vibration, phone/browser notifications).
  */
 export function NotificationsPanel({ contacts, unreadCounts, last, notifications, openChat, close }) {
+  useBack(true, close);
   const [prefs, setPrefs] = useState(alertPrefs);
   const [permission, setPermission] = useState("default");
   const [closedToo, setClosedToo] = useState(false);
